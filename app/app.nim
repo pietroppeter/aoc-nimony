@@ -22,6 +22,9 @@ proc gotoLine(line, col: int) {.importjs: "H.gotoLine(#, #)".}
 proc stdList(): string {.importjs: "H.stdList()".}
 proc stdSrc(path: cstring): string {.importjs: "H.stdSrc(#)".}
 proc scrollToId(id: cstring) {.importjs: "H.scrollTo(#)".}
+proc shareRaw(text: cstring) {.importjs: "H.share(#)".}
+proc showRaw(id: cstring; on: bool) {.importjs: "H.show(#, #)".}
+proc clearHash() {.importjs: "H.clearHash()".}
 proc nowYear(): int {.importjs: "new Date().getFullYear()".}
 proc nowDay(): int {.importjs: "((d) => d.getMonth() === 11 ? Math.min(d.getDate(), 25) : 1)(new Date())".}
 
@@ -31,6 +34,7 @@ proc setHtml(id, html: string) = setHtmlRaw(toJs(id), toJs(html))
 proc setText(id, s: string) = setTextRaw(toJs(id), toJs(s))
 proc setValue(id, s: string) = setValueRaw(toJs(id), toJs(s))
 proc showTab(name: string) = showTabRaw(toJs(name))
+proc show(id: string; on: bool) = showRaw(toJs(id), on)
 
 # ---- small helpers ----------------------------------------------------------
 
@@ -165,6 +169,15 @@ type Sym = object
   line: int
 
 type
+  Note = object
+    line: int
+    by, text: string
+  Shared = object
+    ## code someone shared with a link: read only, with notes on its lines
+    by: string
+    year, day: int
+    code: string
+    notes: seq[Note]
   Mode = enum mTest, mInput
   App = object
     year, day: int
@@ -180,11 +193,16 @@ type
     runErr: string
     stdPath: string
     stdIndex: seq[(string, Sym)]   # module path, symbol
+    viewing: bool                  # showing a shared link instead of the editor
+    view: Shared
+    linkNotes: int                 # how many of view.notes came with the link
+    noteLine: int                  # the line whose note composer is open, or 0
 
 var st = App(year: 2026, day: 1, tab: "code", loaded: false, loadText: "Loading Nimony…",
               running: false, mode: mTest, output: "", compileText: "", compileOk: true,
               compileMs: 0, runMs: 0, exitCode: 0, runErr: "", stdPath: "",
-              stdIndex: @[])
+              stdIndex: @[], viewing: false,
+              view: Shared(by: "", year: 0, day: 0, code: "", notes: @[]), linkNotes: 0, noteLine: 0)
 
 proc key(field: string): string = "aoc-nimony/" & $st.year & "/" & $st.day & "/" & field
 
@@ -563,6 +581,9 @@ Tap **Test** to run on the example you pasted in **Input**, **Input** to run on 
 - `result` must be initialised before `result.add`: write `result = @[]` or `result = ""` first.
 - Generics need explicit instantiation more often: `initTable[string, int]()`.
 
+## Sharing
+**Share** under the editor makes a link with your code and your name (set once, kept in this browser). Whoever opens it sees the code read only and can run it on their own input. **Fork to edit** copies it into their own day. Tapping a line number leaves a note or a question; **Send notes** makes a new link with the code and every note, to send back, or copies the discussion as Markdown.
+
 ## Keys
 The bar above the keyboard types the symbols phones hide. **⇥** indents, **⇤** outdents, Return keeps the indentation. Everything is saved in this browser as you type, per day.
 """
@@ -636,6 +657,203 @@ proc renderGuide(which: string) =
   setHtml("std-body", h)
   setText("std-title", if which == "aoc": "Nimony for AoC" else: shortName(which.replace("/nimony/doc/", "")))
 
+
+# ---- sharing: links, read-only view, fork, notes ------------------------------------------
+# A link carries a small text payload, deflated and base64url'd by the host into `#s=...`:
+#   aoc-nimony 1 / by NAME / day YEAR DAY / note LINE NAME TEXT (\n escaped) ... / code / the code
+
+proc myId(): string = hGet("aoc-nimony/me").strip
+
+proc escNote(s: string): string = s.replace("\\", "\\\\").replace("\n", "\\n")
+
+proc unescNote(s: string): string =
+  result = ""
+  var i = 0
+  while i < s.len:
+    if s[i] == '\\' and i + 1 < s.len:
+      result.add(if s[i + 1] == 'n': '\n' else: s[i + 1])
+      i += 2
+    else:
+      result.add s[i]
+      inc i
+
+proc payload(sh: Shared): string =
+  result = "aoc-nimony 1\nby " & sh.by & "\nday " & $sh.year & " " & $sh.day & "\n"
+  for n in sh.notes:
+    result.add "note " & $n.line & " " & n.by & " " & escNote(n.text) & "\n"
+  result.add "code\n" & sh.code
+
+proc parseShared(text: string; ok: var bool): Shared =
+  result = Shared(by: "", year: 0, day: 0, code: "", notes: @[])
+  ok = false
+  let ls = text.split('\n')
+  if ls.len < 2 or not ls[0].startsWith("aoc-nimony "): return
+  var i = 1
+  while i < ls.len:
+    let l = ls[i]
+    inc i
+    if l == "code":
+      var code = ""
+      for k in i ..< ls.len:
+        if k > i: code.add '\n'
+        code.add ls[k]
+      result.code = code
+      ok = result.year > 0 and result.day > 0
+      return
+    case l.word(0)
+    of "by": result.by = l.after("by ").strip
+    of "day":
+      result.year = toInt(l.word(1))
+      result.day = toInt(l.word(2))
+    of "note":
+      result.notes.add Note(line: toInt(l.word(1)), by: l.word(2), text: unescNote(l.restAfterWords(3)))
+    else: discard
+
+proc nameOk(s: string): bool =
+  result = s.len > 0 and s.len <= 40
+  for c in s:
+    if c notin {'a'..'z', 'A'..'Z', '0'..'9', '_', '-', '.'}: return false
+
+proc codeHash(s: string): string =
+  var h = 5381
+  for c in s: h = (h * 33 + ord(c)) and 0x3fffffff
+  result = $h
+
+proc viewKey(): string =
+  "aoc-nimony/notes/" & st.view.by & "/" & $st.view.year & "/" & $st.view.day & "/" & codeHash(st.view.code)
+
+proc saveLocalNotes() =
+  ## the notes added here, kept per shared code until they are sent back
+  var s = ""
+  for k in st.linkNotes ..< st.view.notes.len:
+    let n = st.view.notes[k]
+    s.add "note " & $n.line & " " & n.by & " " & escNote(n.text) & "\n"
+  hSet(viewKey(), s)
+
+proc loadLocalNotes() =
+  for l in hGet(toJs(viewKey())).split('\n'):
+    if l.startsWith("note "):
+      st.view.notes.add Note(line: toInt(l.word(1)), by: l.word(2), text: unescNote(l.restAfterWords(3)))
+
+proc nameField(): string =
+  "<label class=\"name\">Your name <input id=\"my-id\" value=\"" & esc(myId()) &
+    "\" placeholder=\"e.g. pietroppeter\" autocomplete=\"nickname\" autocapitalize=\"off\" spellcheck=\"false\"></label>"
+
+proc takeName(): bool =
+  ## saves the name typed in the sheet or composer; false if it is not usable
+  let n = getValue("my-id").strip
+  if n.len > 0 and nameOk(n): hSet("aoc-nimony/me", n)
+  result = nameOk(myId())
+
+proc sheet(html: string) =
+  setHtml("sheet-body", html)
+  show("sheet", html.len > 0)
+
+proc notesMarkdown(): string =
+  let v = st.view
+  result = "## Day " & $v.day & " (" & $v.year & ") by " & v.by & "\n\n```nim\n" & v.code
+  if not v.code.endsWith("\n"): result.add "\n"
+  result.add "```\n"
+  if v.notes.len > 0:
+    result.add "\n### Notes\n\n"
+    let ls = v.code.splitLines
+    for n in v.notes:
+      let src = if n.line >= 1 and n.line <= ls.len: ls[n.line - 1].strip else: ""
+      result.add "- **line " & $n.line & "** `" & src & "`, " & n.by & ": " & n.text.replace("\n", " ") & "\n"
+
+proc renderView() =
+  let v = st.view
+  let mine = v.by == myId()
+  var h = "<div class=\"shared-head\"><div><b>" & esc(v.by) & "</b>" &
+    (if mine: " (you)" else: "") & " · Day " & $v.day & " " & $v.year &
+    "<small>Read only. Tap a line number to leave a note or a question.</small></div>" &
+    "<div class=\"shared-acts\"><button class=\"primary\" data-act=\"fork\">Fork to edit</button>" &
+    "<button data-act=\"discuss\">Send notes" & (if v.notes.len > 0: " (" & $v.notes.len & ")" else: "") & "</button>" &
+    "<button data-act=\"closeview\">Close</button></div></div>"
+  h.add "<pre class=\"ro\"><code>"
+  var n = 1
+  let me = myId()
+  for l in v.code.splitLines:
+    let has = block:
+      var c = false
+      for x in v.notes:
+        if x.line == n: c = true
+      c
+    h.add "<div class=\"ln" & (if has: " noted" else: "") & "\"><button class=\"lnum\" data-act=\"note " & $n &
+      "\" aria-label=\"Note on line " & $n & "\">" & $n & "</button><span>" &
+      highlight(l).strip(leading = false, chars = {'\n'}) & "</span></div>"
+    var k = 0
+    for x in v.notes:
+      if x.line == n:
+        let del = if k >= st.linkNotes and x.by == me: "<button class=\"del\" data-act=\"delnote " & $k &
+          "\" aria-label=\"Delete note\">×</button>" else: ""
+        h.add "<div class=\"note\"><b>" & esc(x.by) & "</b> " & esc(x.text) & del & "</div>"
+      inc k
+    if st.noteLine == n:
+      h.add "<div class=\"composer\">" & (if nameOk(me): "" else: nameField()) &
+        "<p id=\"note-msg\" class=\"bad\"></p><textarea id=\"note-text\" rows=\"3\" placeholder=\"A note or a question on line " & $n & "\"></textarea>" &
+        "<div><button class=\"primary\" data-act=\"addnote " & $n & "\">Add note</button> " &
+        "<button data-act=\"note 0\">Cancel</button></div></div>"
+    inc n
+  h.add "</code></pre>"
+  setHtml("view", h)
+
+proc enterView(sh: Shared; fromLink: int) =
+  st.view = sh
+  st.linkNotes = fromLink
+  st.viewing = true
+  st.noteLine = 0
+  loadLocalNotes()
+  st.year = sh.year
+  st.day = sh.day
+  loadDay()
+  show("view", true)
+  show("editor-area", false)
+  renderView()
+  showTab("code")
+
+proc leaveView() =
+  st.viewing = false
+  st.noteLine = 0
+  show("view", false)
+  show("editor-area", true)
+  setHtml("view", "")
+  clearHash()
+
+proc shareSheet() =
+  sheet("<h2>Share Day " & $st.day & "</h2><p class=\"hint\">The link holds your code, compressed. Whoever opens it " &
+    "sees it read only with your name, can run it on their own input, fork it, and leave notes on lines. " &
+    "Your inputs and answers stay here.</p>" & nameField() &
+    "<p id=\"sheet-msg\" class=\"bad\"></p><div class=\"sheet-acts\"><button class=\"primary\" data-act=\"sharelink\">Create link</button>" &
+    "<button data-act=\"closesheet\">Cancel</button></div>")
+
+proc linkSheet(url: string) =
+  var h = ""
+  if st.viewing:
+    h = "<h2>Send your notes back</h2><p class=\"hint\">This link carries " & esc(st.view.by) &
+      "'s code with " & (if st.view.notes.len == 1: "its note" else: "all " & $st.view.notes.len & " notes") & ". Send it to them, or to anyone: they can add to the discussion and send it on.</p>"
+  else:
+    h = "<h2>Link ready</h2><p class=\"hint\">Day " & $st.day & " by " & esc(myId()) & ", " & $url.len & " characters.</p>"
+  h.add "<input class=\"url\" readonly value=\"" & esc(url) & "\" aria-label=\"Link\">" &
+    "<div class=\"sheet-acts\"><button class=\"primary\" data-share-url=\"" & esc(url) & "\">Share…</button>" &
+    "<button data-copy=\"" & esc(url) & "\">Copy link</button>"
+  if st.viewing: h.add "<button data-copy=\"" & esc(notesMarkdown()) & "\">Copy as Markdown</button>"
+  h.add "<button data-act=\"closesheet\">Done</button></div>"
+  sheet(h)
+
+proc fork() =
+  let prev = hGet(toJs(key("code")))
+  let v = st.view
+  if prev.len > 0 and prev != v.code: hSet(key("code-before-fork"), prev)
+  hSet(key("code"), v.code)
+  hSet(key("forked-from"), v.by)
+  leaveView()
+  loadDay()
+  sheet("<h2>Forked</h2><p class=\"hint\">" & esc(v.by) & "'s code is now your Day " & $v.day &
+    " code: edit and run it as yours." & (if prev.len > 0 and prev != v.code:
+      " Your previous code is kept: <button class=\"inline\" data-act=\"unfork\">Restore it</button>" else: "") &
+    "</p><div class=\"sheet-acts\"><button class=\"primary\" data-act=\"closesheet\">Edit</button></div>")
+
 # ---- running ------------------------------------------------------------------------------
 
 proc startRun(mode: Mode) =
@@ -660,7 +878,8 @@ proc startRun(mode: Mode) =
   st.compileOk = true
   renderOutput()
   showTab("out")
-  runRaw(toJs(getValue("editor")), toJs(input), if mode == mTest: cstring"test" else: cstring"input")
+  let src = if st.viewing: st.view.code else: getValue("editor")
+  runRaw(toJs(src), toJs(input), if mode == mTest: cstring"test" else: cstring"input")
 
 # ---- the one entry point: H.arg holds the event ----------------------------------------------
 
@@ -681,6 +900,7 @@ proc act() {.exportc: "act".} =
     inputStats("in-example", "st-example")
     inputStats("in-input", "st-input")
   of "day":
+    if st.viewing: leaveView()
     saveAll()
     let d = toInt(a.word(1))
     st.day = max(1, min(25, st.day + d))
@@ -693,6 +913,7 @@ proc act() {.exportc: "act".} =
     inputStats("in-example", "st-example")
     inputStats("in-input", "st-input")
   of "year":
+    if st.viewing: leaveView()
     saveAll()
     st.year = max(2015, min(2030, st.year + toInt(a.word(1))))
     loadDay()
@@ -744,6 +965,55 @@ proc act() {.exportc: "act".} =
   of "guide": renderGuide(a.restAfterWords(1))
   of "jump": scrollToId(toJs(a.word(1)))
   of "toc": scrollToId("guide-toc")
+  of "view":
+    var ok = false
+    let sh = parseShared(a.restAfterWords(1), ok)
+    if ok: enterView(sh, sh.notes.len)
+    else: sheet("<h2>This link is broken</h2><p class=\"hint\">It may have been cut when copied.</p>" &
+      "<div class=\"sheet-acts\"><button data-act=\"closesheet\">Close</button></div>")
+  of "badlink":
+    sheet("<h2>This link is broken</h2><p class=\"hint\">" & esc(a.restAfterWords(1)) & "</p>" &
+      "<div class=\"sheet-acts\"><button data-act=\"closesheet\">Close</button></div>")
+  of "closeview": leaveView()
+  of "sharesheet":
+    saveAll()
+    shareSheet()
+  of "sharelink":
+    if not takeName():
+      setText("sheet-msg", "Pick a name: letters, digits, - _ or . (up to 40).")
+    else:
+      saveAll()
+      shareRaw(toJs(payload(Shared(by: myId(), year: st.year, day: st.day, code: getValue("editor"), notes: @[]))))
+  of "shared": linkSheet(a.restAfterWords(1))
+  of "closesheet": sheet("")
+  of "note":
+    st.noteLine = toInt(a.word(1))
+    renderView()
+  of "addnote":
+    let line = toInt(a.word(1))
+    let text = getValue("note-text").strip
+    if not takeName():
+      setText("note-msg", "Pick a name first: letters, digits, - _ or . (up to 40).")
+    elif text.len > 0:
+      st.view.notes.add Note(line: line, by: myId(), text: text)
+      saveLocalNotes()
+      st.noteLine = 0
+      renderView()
+  of "delnote":
+    let k = toInt(a.word(1), -1)
+    if k >= st.linkNotes and k < st.view.notes.len:
+      st.view.notes.delete k
+      saveLocalNotes()
+    renderView()
+  of "discuss":
+    shareRaw(toJs(payload(st.view)))
+  of "fork": fork()
+  of "unfork":
+    let prev = hGet(toJs(key("code-before-fork")))
+    if prev.len > 0:
+      hSet(key("code"), prev)
+      loadDay()
+    sheet("")
   of "template":
     setValue("editor", starter.replace("DAY", $st.day))
     renderHighlight()
