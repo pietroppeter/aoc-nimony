@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Nimony AoC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a pocket tool for a December habit: quick, exact, a little festive.
+   IDEA: an advent calendar's day door, opened every morning: the day is the frame, the code is inside.
+   PICTURE: the working editor itself, with Nimony's highlighting, under a day-door header.
+   COLOUR and TYPE: evergreen field, snow paper, cranberry for action, star gold for solved; Atkinson Hyperlegible + JetBrains Mono.
+   LAYOUT: sticky day bar on top, one panel at a time, thumb-reach tab bar at the bottom, symbol keys above the keyboard. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f2ec,#0c201b);--paper:light-dark(#ffffff,#112a24);--ink:light-dark(#14211d,#e9efe9);
+  --muted:light-dark(#5b6a64,#9fb3ab);--line:light-dark(#d9ddd5,#24443b);--field:light-dark(#0f3a30,#0a1915);
+  --on-field:#eef5f0;--accent:#c7303a;--accent-ink:#fff;--gold:#e0a92e;--good:light-dark(#1d7a45,#5fd08c);--bad:light-dark(#b3262f,#ff7b82);
+  --code-bg:light-dark(#fbfaf6,#0e231e);
+  --k:light-dark(#9b1d55,#ff8fb8);--s:light-dark(#2d6a1f,#9fdc7c);--c:light-dark(#7a8580,#6f8a80);--n:light-dark(#8a4b00,#ffc66b);
+  --t:light-dark(#1d5aa6,#8cc4ff);--f:light-dark(#6a3fb5,#cfa8ff);--p:light-dark(#86775b,#c9b892);
+  --top:calc(env(safe-area-inset-top,0px));--bot:calc(env(safe-area-inset-bottom,0px));
+  --font:"Atkinson Hyperlegible",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow-x:clip}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+/* the day door */
+.bar{position:sticky;top:0;z-index:20;background:var(--field);color:var(--on-field);padding:calc(var(--top) + 8px) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+  display:flex;align-items:center;gap:8px;box-shadow:0 2px 0 var(--gold)}
+.door{display:flex;align-items:center;gap:2px;flex:1}
+.door button{background:transparent;border:0;min-width:40px;min-height:44px;font-size:22px;border-radius:10px}
+.door button:active{background:rgba(255,255,255,.12)}
+.day{display:flex;flex-direction:column;line-height:1.05;padding:0 4px}
+.day b{font-size:22px;letter-spacing:.01em}
+.day small{font-size:12px;opacity:.75}
+.day small button{border:0;background:none;padding:0;min-height:0;min-width:0;font-size:12px;color:inherit;text-decoration:underline dotted}
+.runs{display:flex;gap:6px}
+.runs button{min-height:44px;border-radius:12px;padding:0 14px;font-weight:700;border:1.5px solid rgba(255,255,255,.4);background:transparent}
+.runs button.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.runs button:disabled{opacity:.45}
+.runs .stop{background:var(--gold);color:#201600;border-color:var(--gold)}
+.load{font-size:12px;color:var(--muted);padding:4px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.load .meter{flex:1;height:4px;background:var(--line);border-radius:2px;overflow:hidden;max-width:220px}
+.load .meter i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+/* panels */
+.panel{padding:8px max(12px,env(safe-area-inset-left)) calc(84px + var(--bot)) max(12px,env(safe-area-inset-right));max-width:900px;margin:0 auto}
+/* editor */
+.ed{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);background:var(--code-bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  height:calc(100dvh - 190px - var(--top) - var(--bot));min-height:260px}
+.ed .gut,.ed pre,.ed textarea{font:14.5px/1.6 var(--mono);margin:0;padding:12px 12px 40vh;tab-size:2;white-space:pre}
+.ed .gut{color:var(--c);text-align:right;padding-right:8px;padding-left:8px;user-select:none;border-right:1px solid var(--line);overflow:hidden;min-width:3ch}
+.ed .gut div{will-change:transform}
+.ed .layer{position:relative;overflow:hidden}
+.ed pre{position:absolute;inset:0;pointer-events:none;color:var(--ink);will-change:transform}
+.ed textarea{position:absolute;inset:0;width:100%;height:100%;border:0;outline:0;resize:none;background:transparent;color:transparent;caret-color:var(--accent);
+  overflow:auto;-webkit-text-fill-color:transparent}
+.ed textarea::selection{background:color-mix(in srgb,var(--gold) 40%,transparent);-webkit-text-fill-color:transparent}
+.k{color:var(--k);font-weight:600}.s{color:var(--s)}.c{color:var(--c);font-style:italic}.n{color:var(--n)}.t{color:var(--t)}.f{color:var(--f);font-weight:600}.p{color:var(--p)}
+.edtools{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:8px 2px 0;font-size:13px;color:var(--muted)}
+.edtools button{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:36px;padding:0 10px;font-size:13px}
+/* keys above the keyboard */
+.keys{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:4px;overflow-x:auto;padding:6px 6px calc(6px + var(--bot));
+  background:var(--field);scrollbar-width:none;transform:translateY(var(--kb,0px))}
+.keys::-webkit-scrollbar{display:none}
+.keys button{flex:none;min-width:40px;min-height:40px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:var(--on-field);font:600 16px var(--mono);padding:0 8px}
+.keys button.wide{font-family:var(--font);font-size:14px}
+/* inputs */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.card h2{font-size:18px;margin:0 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-weight:400;font-size:13px;color:var(--muted)}
+.card p.hint{margin:0 0 8px;color:var(--muted);font-size:14px}
+.card textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);font:13.5px/1.45 var(--mono);padding:10px;white-space:pre;overflow:auto;resize:vertical}
+.exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.exp label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.exp input{font:16px var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);min-height:44px}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* output */
+.status{font-weight:700;font-size:18px;margin:10px 0}
+.status small{font-weight:400;font-size:13px;color:var(--muted);display:block}
+.status.ok{color:var(--good)}.status.bad{color:var(--bad)}.status.run{color:var(--muted)}
+.answers{display:grid;gap:8px;margin:8px 0 14px}
+.ans{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:10px 12px}
+.ans.good{border-left-color:var(--gold)}.ans.wrong{border-left-color:var(--bad)}
+.ans .part{color:var(--muted);font-size:14px}
+.ans b{font:600 clamp(20px,6vw,28px) var(--mono);overflow-wrap:anywhere}
+.ans .tick{grid-column:2;color:var(--good);font-size:14px}.ans .cross{grid-column:2;color:var(--bad);font-size:14px}
+.ans .copy{grid-row:1/span 2;grid-column:3;border:1px solid var(--line);background:transparent;border-radius:10px;min-height:40px;padding:0 12px}
+h3.sub{font-size:13px;text-transform:none;color:var(--muted);margin:16px 2px 6px;font-weight:700}
+pre.stdout,pre.source,pre.mini,pre.sig{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;font:13px/1.5 var(--mono);margin:6px 0}
+pre.stdout{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow-y:auto}
+.errors{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}
+.errors li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:13px/1.45 var(--mono);overflow-wrap:anywhere}
+.errors li.err{border-left:5px solid var(--bad)}.errors li.trace{opacity:.75}
+.loc{border:0;background:var(--accent);color:#fff;border-radius:8px;padding:2px 8px;font:700 12px var(--font);min-height:28px;margin-right:4px}
+.empty{color:var(--muted)}
+button.inline{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:2px 8px}
+/* std browser */
+.search{position:sticky;top:calc(60px + var(--top));z-index:5;background:var(--bg);padding:6px 0}
+.search input{width:100%;font:16px var(--font);padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-height:46px}
+#std-title{font-size:20px;margin:8px 2px}
+.mods{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.mods button{border:1px solid var(--line);background:var(--paper);border-radius:999px;min-height:40px;padding:0 12px;font:14px var(--mono)}
+.mods.ready button{border-color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+.mods.guides button{font-family:var(--font);font-weight:700}
+.crumbs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.crumbs button{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;padding:0 12px}
+details.sym{background:var(--paper);border:1px solid var(--line);border-radius:10px;margin:6px 0;padding:0 10px}
+details.sym summary{min-height:44px;display:flex;align-items:center;gap:8px;font:600 14px var(--mono);cursor:pointer;overflow-wrap:anywhere}
+details.sym[open]{padding-bottom:10px}
+.kind{font:400 11px var(--font);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;flex:none}
+.srcbtn{border:0;background:none;color:var(--t);text-decoration:underline;padding:6px 0;min-height:36px;font-size:14px}
+.results{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.results button{width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:6px 10px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.results b{font-family:var(--mono)}.results .rsig{flex-basis:100%;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.results small{color:var(--muted);margin-left:auto}
+.moddoc,.guide{font-size:15.5px}
+.moddoc p,.guide p{margin:6px 0}
+code{font-family:var(--mono);font-size:.92em;overflow-wrap:anywhere}
+pre code{overflow-wrap:normal}
+pre.source .ln{display:block}pre.source .ln i{display:inline-block;width:4ch;color:var(--c);font-style:normal;user-select:none}
+pre.source .ln.at{background:color-mix(in srgb,var(--gold) 25%,transparent)}
+.toc{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+.toc ol{margin:6px 0 0;padding-left:20px;columns:2 200px}
+.guide h2,.guide h3,.guide h4{line-height:1.2;margin:18px 0 6px}
+.guide h2 a,.guide h3 a,.guide h4 a{text-decoration:none}
+/* tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--paper);border-top:1px solid var(--line);padding-bottom:var(--bot)}
+.tabs button{border:0;background:none;min-height:56px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted)}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=true]{color:var(--accent);font-weight:700}
+body.typing .tabs{display:none}
+/* the report */
+main{font-size:16.5px;max-width:720px;margin:0 auto}
+main h1{font-size:clamp(30px,8vw,44px);line-height:1.05;margin:14px 0 8px;text-wrap:balance}
+main h2{font-size:24px;line-height:1.15;margin:28px 0 8px}
+main h2 a{text-decoration:none}
+main .lede{font-size:18px;color:var(--muted)}
+main table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}
+main th,main td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+main td.num,main th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;font:13px/1.5 var(--mono)}
+.flow{display:grid;gap:6px;margin:12px 0}
+.flow div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.flow b{font-family:var(--mono);color:var(--accent)}
+.flow span{font-size:14px;color:var(--muted)}
+.flow div.out{border-color:var(--gold)}
+/*REVIEW_CSS*/
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){main table{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="door">
+    <button data-act="day -1" aria-label="Previous day">‹</button>
+    <div class="day"><b id="day-label">Day 1</b><small><button data-act="year -1" aria-label="Previous year">‹</button> <span id="year-label">2026</span> <button data-act="year 1" aria-label="Next year">›</button></small></div>
+    <button data-act="day 1" aria-label="Next day">›</button>
+  </div>
+  <div class="runs" id="runs">
+    <button data-act="test" id="btn-test" disabled>Test</button>
+    <button data-act="input" class="go" id="btn-input" disabled>Input</button>
+  </div>
+  <div class="runs" id="stop" hidden><button class="stop" data-stop>Stop</button></div>
+</header>
+<div class="load"><span id="load-state">Loading the Nimony toolchain…</span><span class="meter"><i id="meter"></i></span></div>
+
+<section class="panel" id="tab-code">
+  <div class="ed">
+    <div class="gut"><div id="gut">1</div></div>
+    <div class="layer"><pre id="hl" aria-hidden="true"></pre><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
+  </div>
+  <div class="edtools"><span id="aoc-link"></span><span><button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+</section>
+
+<section class="panel" id="tab-input" hidden>
+  <div class="card">
+    <h2>Example <small id="st-example">empty</small></h2>
+    <p class="hint">Paste the puzzle's example. <b>Test</b> runs your code with it as <code>input.txt</code>.</p>
+    <textarea id="in-example" spellcheck="false" wrap="off" data-save aria-label="Example input"></textarea>
+    <div class="exp"><label>Expected part 1<input id="exp1" data-save inputmode="numeric" autocomplete="off"></label><label>Expected part 2<input id="exp2" data-save inputmode="numeric" autocomplete="off"></label></div>
+  </div>
+  <div class="card">
+    <h2>Puzzle input <small id="st-input">empty</small></h2>
+    <p class="hint">Your personal input from adventofcode.com. <b>Input</b> runs with it. It stays in this browser.</p>
+    <textarea id="in-input" spellcheck="false" wrap="off" data-save aria-label="Puzzle input"></textarea>
+    <div class="exp"><label>Accepted part 1<input id="ans1" data-save inputmode="numeric" autocomplete="off"></label><label>Accepted part 2<input id="ans2" data-save inputmode="numeric" autocomplete="off"></label></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-out" hidden><div id="output"></div></section>
+
+<section class="panel" id="tab-std" hidden>
+  <div class="search"><input id="std-search" type="search" placeholder="Search std: split, Table, parseInt…" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <h2 id="std-title">Standard library</h2>
+  <div id="std-body"><p class="empty">Loading the std sources…</p></div>
+</section>
+
+<section class="panel" id="tab-about" hidden>
+<main>
+<!--REPORT-->
+</main>
+</section>
+
+<nav class="keys" id="keys" hidden>
+  <button data-key="indent" class="wide" aria-label="Indent">⇥</button><button data-key="outdent" class="wide" aria-label="Outdent">⇤</button>
+  <button data-key="left" class="wide" aria-label="Cursor left">←</button><button data-key="right" class="wide" aria-label="Cursor right">→</button>
+  <button data-ins="()">( )</button><button data-ins="[]">[ ]</button><button data-ins="{}">{ }</button><button data-ins='""'>" "</button><button data-ins="''">' '</button>
+  <button data-ins=":">:</button><button data-ins="=">=</button><button data-ins=".">.</button><button data-ins=",">,</button><button data-ins="#">#</button>
+  <button data-ins="+">+</button><button data-ins="-">-</button><button data-ins="*">*</button><button data-ins="/">/</button><button data-ins="<">&lt;</button><button data-ins=">">&gt;</button>
+  <button data-ins="&amp;">&amp;</button><button data-ins="|">|</button><button data-ins="$">$</button><button data-ins="@">@</button><button data-ins="_">_</button><button data-ins="..&lt;">..&lt;</button>
+  <button data-key="undo" class="wide" aria-label="Undo">↶</button><button data-key="done" class="wide">Done</button>
+</nav>
+
+<nav class="tabs" aria-label="Views">
+  <button data-act="tab code" data-tab="code" aria-current="true"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Code</button>
+  <button data-act="tab input" data-tab="input"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>Input</button>
+  <button data-act="tab out" data-tab="out"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Output</button>
+  <button data-act="tab std" data-tab="std"><svg viewBox="0 0 24 24"><path d="M4 5c3-1 5-1 8 1 3-2 5-2 8-1v14c-3-1-5-1-8 1-3-2-5-2-8-1zM12 6v14"/></svg>Std</button>
+  <button data-act="tab about" data-tab="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>About</button>
+</nav>
+
+<script>
+/*SIZES*/
+{
+const $ = (id) => document.getElementById(id);
+const ed = $("editor"), hl = $("hl"), gut = $("gut");
+const std = { files: new Map(), ready: new Set() };
+let compiler = null, runner = null, runId = 0, compileTimer = null;
+const H = window.H = {
+  arg: "",
+  get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  html(id, h) { const e = $(id); if (e) e.innerHTML = h; },
+  text(id, s) { const e = $(id); if (e) e.textContent = s; },
+  value(id, s) { const e = $(id); if (e) e.value = s; if (id === "editor") syncEditor(); },
+  getValue(id) { const e = $(id); return e ? e.value : ""; },
+  tab(name) {
+    for (const s of document.querySelectorAll("section.panel")) s.hidden = s.id !== "tab-" + name;
+    for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === name);
+    window.scrollTo(0, 0); H.set("aoc-nimony/tab", name);
+  },
+  scrollTo(id) { requestAnimationFrame(() => { const e = $(id); if (e) e.scrollIntoView({ block: "start" }); }); },
+  stdList() {
+    const out = []; for (const p of std.files.keys()) if (p.endsWith(".nim")) out.push(p + "\t" + (std.ready.has(p) ? "1" : "0"));
+    return out.sort().join("\n");
+  },
+  stdSrc(p) { const b = std.files.get(p); return b ? new TextDecoder().decode(b) : ""; },
+  gotoLine(line, col) {
+    const lines = ed.value.split("\n"); let off = 0;
+    for (let i = 0; i < Math.min(line - 1, lines.length); i++) off += lines[i].length + 1;
+    off += Math.max(0, col - 1);
+    ed.focus({ preventScroll: true }); ed.setSelectionRange(off, off);
+    const lh = parseFloat(getComputedStyle(ed).lineHeight) || 23;
+    ed.scrollTop = Math.max(0, (line - 4) * lh);
+  },
+  run(code, input, mode) {
+    const id = ++runId; setRunning(true);
+    compiler.onmessage = (e) => {
+      const m = e.data; if (m.id !== id) return;
+      if (m.type === "compileError") { act("compileError " + m.ms + " " + (m.tool || "driver") + " " + m.text); setRunning(false); return; }
+      if (m.type === "compiled") {
+        act("compiled " + m.ms);
+        runner = new Worker("worker.js", { type: "module" });
+        runner.onmessage = (r) => {
+          const x = r.data;
+          if (x.type === "out") act("out " + x.text);
+          else if (x.type === "done") { act("done " + x.code + " " + x.ms + " " + (x.stderr || "")); runner.terminate(); runner = null; setRunning(false); }
+        };
+        runner.onerror = (err) => { act("done -1 0 " + (err.message || "worker error")); setRunning(false); };
+        runner.postMessage({ type: "run", id, wasm: m.wasm, files: { "input.txt": input, "example.txt": H.getValue("in-example"), "puzzle.txt": H.getValue("in-input") } }, []);
+      }
+    };
+    compiler.postMessage({ type: "compile", id, code });
+  },
+};
+function act(s) { H.arg = s; try { window.NIF && NIF.act(); } catch (e) { console.error(e); } }
+function setRunning(on) { $("runs").hidden = on; $("stop").hidden = !on; }
+function startCompiler() {
+  compiler = new Worker("worker.js", { type: "module" });
+  compiler.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "progress") {
+      $("meter").style.width = (100 * m.bytes / m.total).toFixed(1) + "%";
+      act("loading Loading Nimony: " + (m.bytes / 1048576).toFixed(1) + " of " + (m.total / 1048576).toFixed(1) + " MB");
+    } else if (m.type === "ready") {
+      $("meter").parentNode.hidden = true; $("btn-test").disabled = false; $("btn-input").disabled = false; act("ready " + m.ms);
+    } else if (m.type === "fatal") act("loading Could not start Nimony: " + m.text);
+  };
+  compiler.onerror = (e) => act("loading Could not start the worker: " + (e.message || "blocked"));
+  compiler.postMessage({ type: "init", sizes: SIZES });
+}
+$("stop").addEventListener("click", () => {
+  if (runner) { runner.terminate(); runner = null; }
+  else { compiler.terminate(); startCompiler(); }
+  runId++; setRunning(false); act("stopped");
+});
+// the editor: highlighting layer, gutter, keys
+let hlQueued = false;
+function syncScroll() {
+  hl.style.transform = `translate(${-ed.scrollLeft}px, ${-ed.scrollTop}px)`;
+  gut.style.transform = `translateY(${-ed.scrollTop}px)`;
+}
+function syncEditor() {
+  if (hlQueued) return; hlQueued = true;
+  requestAnimationFrame(() => {
+    hlQueued = false; act("hl");
+    const n = ed.value.split("\n").length; let g = ""; for (let i = 1; i <= n; i++) g += i + "\n"; gut.textContent = g;
+    syncScroll();
+  });
+}
+let saveTimer = null;
+function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => act("save"), 400); }
+ed.addEventListener("input", () => { syncEditor(); queueSave(); });
+ed.addEventListener("scroll", syncScroll);
+function insert(text) { ed.focus(); if (!document.execCommand("insertText", false, text)) ed.setRangeText(text, ed.selectionStart, ed.selectionEnd, "end"); syncEditor(); queueSave(); }
+function lineStart(pos) { return ed.value.lastIndexOf("\n", pos - 1) + 1; }
+function shiftLines(dir) {
+  const s = ed.selectionStart, e = ed.selectionEnd, a = lineStart(s);
+  const block = ed.value.slice(a, e); const lines = block.split("\n");
+  const out = lines.map((l) => dir > 0 ? "  " + l : l.replace(/^ {1,2}/, "")).join("\n");
+  ed.focus(); ed.setSelectionRange(a, e); insert(out);
+  if (s === e) { const p = Math.max(a, s + (dir > 0 ? 2 : -(lines[0].length - lines[0].replace(/^ {1,2}/, "").length))); ed.setSelectionRange(p, p); }
+}
+ed.addEventListener("keydown", (ev) => {
+  if (ev.key === "Tab") { ev.preventDefault(); if (ev.shiftKey) shiftLines(-1); else if (ed.selectionStart !== ed.selectionEnd) shiftLines(1); else insert("  "); }
+  else if (ev.key === "Enter" && !ev.isComposing) {
+    if ((ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); act("test"); return; }
+    ev.preventDefault();
+    const a = lineStart(ed.selectionStart); const line = ed.value.slice(a, ed.selectionStart);
+    let ind = line.match(/^ */)[0]; if (/[:=]\s*$|\b(var|let|const|type)\s*$/.test(line)) ind += "  ";
+    insert("\n" + ind);
+  }
+});
+const keys = $("keys");
+ed.addEventListener("focus", () => { keys.hidden = false; document.body.classList.add("typing"); placeKeys(); });
+ed.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== ed) { keys.hidden = true; document.body.classList.remove("typing"); } }, 150));
+keys.addEventListener("pointerdown", (ev) => ev.preventDefault());
+keys.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.ins !== undefined) {
+    const t = b.dataset.ins; const pair = t.length === 2 && "()[]{}\"\"''".includes(t);
+    insert(pair ? t : t); if (pair) { const p = ed.selectionStart - 1; ed.setSelectionRange(p, p); }
+  } else if (b.dataset.key === "indent") shiftLines(1);
+  else if (b.dataset.key === "outdent") shiftLines(-1);
+  else if (b.dataset.key === "left") { const p = Math.max(0, ed.selectionStart - 1); ed.setSelectionRange(p, p); }
+  else if (b.dataset.key === "right") { const p = Math.min(ed.value.length, ed.selectionEnd + 1); ed.setSelectionRange(p, p); }
+  else if (b.dataset.key === "undo") { ed.focus(); document.execCommand("undo"); syncEditor(); }
+  else if (b.dataset.key === "done") ed.blur();
+});
+function placeKeys() {
+  const vv = window.visualViewport; if (!vv) return;
+  const hidden = window.innerHeight - vv.height - vv.offsetTop;
+  keys.style.setProperty("--kb", (-Math.max(0, hidden)) + "px");
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", placeKeys); visualViewport.addEventListener("scroll", placeKeys); }
+// every other button: data-act goes to the Nimony side
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-act],[data-copy],[data-copy-editor]"); if (!b) return;
+  if (b.dataset.copy !== undefined || b.dataset.copyEditor !== undefined) {
+    const text = b.dataset.copy !== undefined ? b.dataset.copy : ed.value;
+    const old = b.textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => b.textContent = "Copied", () => b.textContent = "Select and copy");
+    setTimeout(() => b.textContent = old, 1400); return;
+  }
+  if (b.tagName === "A") ev.preventDefault();
+  act(b.dataset.act);
+});
+for (const e of document.querySelectorAll("[data-save]")) e.addEventListener("input", queueSave);
+let searchTimer = null;
+$("std-search").addEventListener("input", (ev) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => act("search " + ev.target.value), 250); });
+// the std sources, for the browser (the worker loads its own copy)
+async function loadStd() {
+  const { unpack, gunzip } = await import("./pack.js");
+  const [buf, index] = await Promise.all([fetch("assets/src.pack.gz.b64.txt").then((r) => r.text()), fetch("assets/stdindex.json").then((r) => r.json())]);
+  const fs = { write(p, d) { std.files.set(p, d); } };
+  unpack(await gunzip(Uint8Array.fromBase64 ? Uint8Array.fromBase64(buf) : Uint8Array.from(atob(buf), (c) => c.charCodeAt(0))), fs);
+  for (const p of Object.keys(index.paths)) std.ready.add(p);
+  act("stdhome");
+}
+// start
+const appScript = document.createElement("script");
+appScript.src = "app.js";
+appScript.onload = () => {
+  act("boot");
+  H.tab(H.get("aoc-nimony/tab") || "code");
+  loadStd().catch((e) => H.html("std-body", "<p class='empty'>Could not load the std sources: " + String(e.message).replace(/</g, "&lt;") + "</p>"));
+};
+window.addEventListener("error", (e) => { if (String(e.message).includes("nim_exit")) e.preventDefault(); });
+document.body.appendChild(appScript);
+startCompiler();
+}
+</script>
+<!--REVIEW_JS-->
+</body>
+</html>

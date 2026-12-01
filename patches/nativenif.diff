@@ -1,0 +1,54 @@
+diff --git a/src/jorogumo/jorogumo.nim b/src/jorogumo/jorogumo.nim
+index 5647fe0..9c75d9a 100644
+--- a/src/jorogumo/jorogumo.nim
++++ b/src/jorogumo/jorogumo.nim
+@@ -49,7 +49,7 @@ wasm (`w`) only:
+ 
+ const
+   DefaultMemBytes = 64 * 1024 * 1024  # §5: 64 MiB linear memory, host-overridable
+-  MaxMemBytes = 2 * 1024 * 1024 * 1024
++  MaxMemBytes = 2'i64 * 1024 * 1024 * 1024
+     ## Addresses are Numbers, and the emitted arithmetic stays exact below 2^53
+     ## — but `>>> 0` and the stack/heap boundary checks think in uint32. A
+     ## memory above 2 GiB would silently alias through the 32-bit window, so
+diff --git a/src/web/codegen.nim b/src/web/codegen.nim
+index c65abff..be2e667 100644
+--- a/src/web/codegen.nim
++++ b/src/web/codegen.nim
+@@ -2928,7 +2928,22 @@ proc genCallFrom(g: var WebGen; t: var Cursor; wantValue: bool) =
+     # `cNameOfAsmName` strips the backtick role tag.
+     var base = g.spell(nm)
+     if ct.asmName != NoTypeSym: base = g.prog.cNameOfAsmName(ct.asmName)
+-    genSyscall(g, base, target, t, wantValue)
++    var sfound = false
++    let sdecl = if g.hostImports and base notin ["write", "exit", "_exit", "exit_group"]:
++                  procDeclOf(g, nm, sfound) else: default(Cursor)
++    if sfound:
++      # host-imports mode: every other syscall is a host import the page
++      # provides (open/read/close/lseek… over a virtual file system).
++      let imp = hostImport(g, nmSym, sdecl)
++      let rt = calleeResultType(g, target)
++      let aggRet = not rt.cursorIsNil and isAggType(g, rt)
++      g.outp.openTree Call
++      g.outp.symUse imp
++      if aggRet: slotAddr(g, takeTemp(g, byteSize(g, rt), "sret"))
++      genCallArgs(g, sdecl, t)
++      g.outp.closeTag
++    else:
++      genSyscall(g, base, target, t, wantValue)
+   elif known and ct.memIntrin.len > 0:
+     genMemIntrin(g, ct.memIntrin, t, wantValue)
+   elif known and ct.bitBuiltin.len > 0:
+diff --git a/src/web/wasmrender.nim b/src/web/wasmrender.nim
+index 4ecffbc..77b76be 100644
+--- a/src/web/wasmrender.nim
++++ b/src/web/wasmrender.nim
+@@ -979,6 +979,8 @@ proc renderWasm*(tree: var TokenBuf; m: WebModule; stackBytes: int;
+   r.wm.addExportFunc("_start", startFi)
+   r.wm.addExportMemory("memory", 0)
+   r.wm.addExportTable("table", 0)              # JS bridge: callbacks call back
++  # the entry itself, so a host can call it with a real argc/argv/envp
++  if m.entryParams.len == 3: r.wm.addExportFunc("nim_main", r.funcIdx.getOrQuit(id m.entry))
+                                                # into wasm via table.get(slot)
+   for (cName, f) in m.exports:
+     r.wm.addExportFunc(cName, r.funcIdx.getOrQuit(id f))

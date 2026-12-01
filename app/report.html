@@ -1,0 +1,85 @@
+<h1 id="about-top">Nimony in your pocket, for Advent of Code</h1>
+<p class="lede">This app compiles Nimony to WebAssembly inside your browser. There is no server and no C compiler: Nimony's own compiler tools, compiled to wasm by Nimony, run in a worker next to the page.</p>
+<p class="rv-enter"><span class="rv-version">Version 1 · 1 December 2026</span></p>
+<div id="review" hidden data-page="nimony-aoc" data-version="1" data-title="Nimony AoC" data-source="nimony-aoc/src" data-versions=""></div>
+
+<nav class="toc" id="about-toc"><b>Contents</b><ol>
+<li><a href="#use" data-act="jump use">Using it</a></li>
+<li><a href="#c-free" data-act="jump c-free">Do we need a C compiler? No</a></li>
+<li><a href="#pipeline" data-act="jump pipeline">The pipeline in the worker</a></li>
+<li><a href="#selfhost" data-act="jump selfhost">Getting Nimony's tools into wasm</a></li>
+<li><a href="#numbers" data-act="jump numbers">Sizes and timings</a></li>
+<li><a href="#split" data-act="jump split">What is Nimony and what is JavaScript</a></li>
+<li><a href="#limits" data-act="jump limits">Limits and bugs found</a></li>
+<li><a href="#next" data-act="jump next">Next steps</a></li>
+</ol></nav>
+
+<h2 id="use"><a href="#about-toc" data-act="jump about-toc">Using it</a></h2>
+<p>Pick the day with the arrows at the top. In <b>Input</b>, paste the puzzle's example and the answers it should give, then your personal puzzle input. Write your solution in <b>Code</b> and tap <b>Test</b> (the example) or <b>Input</b> (your puzzle input). Your program always reads the chosen text as <code>input.txt</code>; <code>example.txt</code> and <code>puzzle.txt</code> are there too.</p>
+<p>The output view shows each <code>Part N: value</code> line as a card, checks it against the expected answer, and has a Copy button for pasting into adventofcode.com. A compile error links to its line in the editor. Code, inputs and answers are saved per day in this browser.</p>
+<p><code>import std/aoc</code> gives <code>lines()</code>, <code>blocks()</code>, <code>grid()</code>, <code>ints(s)</code>, <code>ints64(s)</code>, <code>answer(part, value)</code> and <code>run(solve)</code>. The <b>Std</b> tab browses and searches Nimony's standard library as it is in this build, with its docs and source, plus the language manual and a short "Nimony for AoC" guide.</p>
+
+<h2 id="c-free"><a href="#about-toc" data-act="jump about-toc">Do we need a C compiler? No</a></h2>
+<p>The project you linked, <a href="https://github.com/benagastov/Nim-WASM-Compiler">benagastov/Nim-WASM-Compiler</a>, runs Nim 2.2.4 in the browser and then needs a real C toolchain there: Nim emits C, <code>clang.wasm</code> (LLVM 8, 31 MB) compiles it and <code>lld.wasm</code> (19 MB) links it, with a 9 MB C sysroot and 11 MB of Nim. About 70 MB before your first run.</p>
+<p>Nimony does not need any of that. Besides its C backend and its native backend (arkham + nifasm, no C, no libc), it has a <b>web backend</b>, <code>jorogumo</code>, in the <a href="https://github.com/nim-lang/nativenif">nim-lang/nativenif</a> repository: it turns Nimony's mid-level IR (Leng, the <code>.c.nif</code> files) straight into a wasm module, or into JavaScript. <code>nimony w hello.nim</code> gives a 23 KB <code>.wasm</code> with no C anywhere. So the question became: can Nimony's own tools run in a browser? They can.</p>
+
+<h2 id="pipeline"><a href="#about-toc" data-act="jump about-toc">The pipeline in the worker</a></h2>
+<p>When you tap Test, the worker replays the build plan <code>nimony w</code> would run, one tool at a time, each a wasm module:</p>
+<div class="flow">
+<div><b>nifler2</b><span>parses <code>main.nim</code> into <code>main.p.nif</code> · 171 KB</span></div>
+<div><b>nimsem</b><span>semantic check against the precompiled std, <code>main.s.nif</code> · 1.0 MB</span></div>
+<div><b>shoggoth c</b><span>hexer: lowering, destructors, closures, <code>main.x.nif</code> · 830 KB</span></div>
+<div><b>shoggoth dl/de</b><span>dead code elimination over your module and the std modules it reaches, <code>.c.nif</code></span></div>
+<div><b>jorogumo w</b><span>Leng to wasm, the whole program in one module · 272 KB</span></div>
+<div class="out"><b>main.wasm</b><span>runs in its own worker, so <b>Stop</b> can end an endless loop</span></div>
+</div>
+<p>Sizes are gzipped; the artifact host serves no <code>.gz</code>, so they travel as base64 text, a third larger. The standard library comes precompiled: the semchecked <code>.s.nif</code>, their indexes and the lowered <code>.x.nif</code> for 40 modules (everything an AoC solution usually imports, plus <code>std/aoc</code>), 2.2 MB, and the std sources for import resolution and the Std tab, 0.9 MB.</p>
+
+<h2 id="selfhost"><a href="#about-toc" data-act="jump about-toc">Getting Nimony's tools into wasm</a></h2>
+<p>The four tools are compiled by Nimony itself, with its own wasm backend:</p>
+<pre><code>nimony w -d:linux -d:posix -d:nimNoLibc src/nimony/nimsem.nim
+jorogumo w --host-imports …        # relink: syscalls become wasm imports</code></pre>
+<p>The defines make the standard library believe it runs on raw-syscall Linux, so its file code (<code>open</code>, <code>read</code>, <code>stat</code>, <code>getdents64</code>, <code>rename</code>…) compiles unchanged. A small JavaScript "kernel" answers those syscalls over an in-memory file system holding the std, your code and the intermediate NIF files. It took a handful of patches, none of them deep:</p>
+<table class="stack"><thead><tr><th>Where</th><th>Change</th><th>Why</th></tr></thead><tbody>
+<tr><td>jorogumo codegen</td><td>with <code>--host-imports</code>, every syscall except write/exit becomes an <code>env</code> import</td><td>they trapped before: wasm had only <code>nim_write</code> and <code>nim_exit</code></td></tr>
+<tr><td>jorogumo wasm renderer</td><td>export the entry as <code>nim_main(argc, argv, envp)</code></td><td><code>_start</code> passes zeros, the tools need their arguments</td></tr>
+<tr><td>std memfiles</td><td>a wasm arm that reads the file into the heap</td><td>the NIF reader maps files; there is no mmap</td></tr>
+<tr><td>std osalloc, linux types, cpuinfo, errorcodes</td><td>keep the wasm page allocator; give wasm32 the i386 ABI arm; one CPU; posix errno values</td><td>pretending to be Linux must not pull in mmap or a missing layout</td></tr>
+<tr><td>std system</td><td><code>contains</code>, <code>..</code> and <code>..&lt;</code> for <code>int</code> mixed with <code>int64</code></td><td>on wasm32 <code>int</code> is 32 bits; the compiler mixes them where they coincide on 64-bit hosts</td></tr>
+<tr><td>compiler (4 lines)</td><td>explicit <code>int()</code> conversions, an initialised <code>result</code>, the version constant</td><td>the same 32-bit mismatches, and one compile-time call that needs a host sub-compile</td></tr>
+</tbody></table>
+
+<h2 id="numbers"><a href="#about-toc" data-act="jump about-toc">Sizes and timings</a></h2>
+<table><thead><tr><th>What</th><th class="num">This app</th><th class="num">clang route</th></tr></thead><tbody>
+<tr><td>Download before the first run</td><td class="num">7.3 MB (5.4 MB gzip, sent as base64 text)</td><td class="num">≈ 70 MB</td></tr>
+<tr><td>Toolchain ready after download</td><td class="num">≈ 0.3 s</td><td class="num">n/a</td></tr>
+<tr><td>Compile day 1 (headless Chromium, laptop-class CPU)</td><td class="num">0.9 to 1.2 s</td><td class="num">n/a</td></tr>
+<tr><td>A compile error (stops after nimsem)</td><td class="num">≈ 0.1 s</td><td class="num">n/a</td></tr>
+<tr><td>Size of the compiled day 1 program</td><td class="num">51 KB</td><td class="num">n/a</td></tr>
+</tbody></table>
+<p>Most of a compile is dead code elimination: one <code>shoggoth de</code> run per reachable std module. A phone will be slower than these numbers; I have not measured one yet.</p>
+
+<h2 id="split"><a href="#about-toc" data-act="jump about-toc">What is Nimony and what is JavaScript</a></h2>
+<ul>
+<li><b>Nimony</b>: the four compiler tools; <code>std/aoc</code>; and the app itself, <code>app.nim</code> (750 lines, compiled with <code>nimony j --browser</code>): every view, the Nim highlighter, the std outline and search, the Markdown guides, the answer checks.</li>
+<li><b>JavaScript</b>, the host: the syscall kernel (150 lines), the build plan (45), the workers (80), the pack reader (20), and the page glue for editor keys, storage and workers (≈ 170). The kernel has to be JavaScript: it is what a wasm module calls out to.</li>
+</ul>
+
+<h2 id="limits"><a href="#about-toc" data-act="jump about-toc">Limits and bugs found</a></h2>
+<ul>
+<li><code>int</code> is 32 bits on Nimony's wasm target. AoC answers often are not: use <code>int64</code>.</li>
+<li>Only the 40 precompiled std modules can be imported, and a solution is one file. Importing a second file of yours needs the per-module build graph, which nifmake does; it is not run in the browser yet.</li>
+<li>No macro plugins: they are host programs that Nimony compiles and runs natively.</li>
+<li><b>Bug:</b> tools built with <code>-d:release</code> for wasm get every command line argument 3 bytes short (<code>--portablePaths</code> arrives as <code>--portablePa</code>); the C backend is fine. The app's tools are built without <code>-d:release</code>. Worth a minimal repro for nativenif.</li>
+<li><b>Bug:</b> on <code>--os:standalone</code>, importing some std modules (<code>parsecsv</code>, <code>strtabs</code>) fails in <code>errorcodes_posix</code> with "unsynchronized access to global variable"; mapping standalone to the Linux errno table avoids it.</li>
+<li>Puzzle inputs are pasted by hand: the page cannot fetch adventofcode.com (it needs your session cookie, and the artifact viewer blocks other hosts).</li>
+<li>Saving uses <code>localStorage</code>; inside the claude.ai viewer it may be unavailable, and then nothing is kept between visits.</li>
+</ul>
+
+<h2 id="next"><a href="#about-toc" data-act="jump about-toc">Next steps</a></h2>
+<ul>
+<li>Time it on your phone, then cut the dead code elimination step: one wasm instance for all the <code>de</code> runs, or precomputed liveness for std.</li>
+<li>Upstream the two jorogumo patches and a proper wasm arm in std, so <code>nimony w</code> can build the toolchain without the Linux pretence.</li>
+<li>Host it on GitHub Pages too, as an installable page that works offline.</li>
+<li>Multi-file solutions by running nifmake's plan, and a shared <code>utils.nim</code> across days.</li>
+</ul>
