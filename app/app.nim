@@ -580,6 +580,8 @@ Tap **Test** to run on the example you pasted in **Input**, **Input** to run on 
 - No `strformat`, `sugar` or `strscans` yet: build strings with `&` and `$`.
 - `result` must be initialised before `result.add`: write `result = @[]` or `result = ""` first.
 - Generics need explicit instantiation more often: `initTable[string, int]()`.
+- A template that calls one of its `untyped` parameters, like `picker(t)`, needs `{.feature: "untyped".}` at the top of the file; without it you get "attempt to call routine".
+- `echo` and `debugEcho` cannot print a tuple yet: print its fields, `echo kv.key, " ", kv.val`.
 
 ## Sharing
 **Share** under the editor makes a link with your code and your name (set once, kept in this browser). Whoever opens it sees the code read only and can run it on their own input. **Fork to edit** copies it into their own day. Tapping a line number leaves a note or a question; **Send notes** makes a new link with the code and every note, to send back, or copies the discussion as Markdown.
