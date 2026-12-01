@@ -4,7 +4,7 @@ Solve Advent of Code on your phone, in [Nimony](https://github.com/nim-lang/nimo
 Nimony's own compiler tools, compiled to WebAssembly by Nimony, run in a browser worker and compile your solution to wasm.
 The app itself (`app/app.nim`) is Nimony too, compiled with `nimony j --browser`.
 
-Live: [Nimony AoC artifact](https://claude.ai/artifact/WZZ5NErntvPv2613VjghKe). Its About tab is the full write-up: pipeline, patches, numbers, limits and bugs found.
+Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claude.ai artifact](https://claude.ai/artifact/WZZ5NErntvPv2613VjghKe)). Its About tab is the full write-up: pipeline, patches, numbers, limits and bugs found.
 
 ## Layout
 
@@ -19,18 +19,19 @@ Live: [Nimony AoC artifact](https://claude.ai/artifact/WZZ5NErntvPv2613VjghKe). 
 | `app/assets/` | built assets: the four tools as `*.wasm.gz`, precompiled std (`cache.pack.gz`), std sources and docs (`src.pack.gz`), `stdindex.json` |
 | `std/aoc.nim` | `import std/aoc`: `lines()`, `blocks()`, `grid()`, `ints()`, `ints64()`, `answer()`, `run()` |
 | `patches/` | `nimony.diff` (against nim-lang/nimony 51aa83ad) and `nativenif.diff` (against nim-lang/nativenif 35c56a55) |
-| `tools/` | `wb.sh` (tool to wasm), `assets.sh` (std cache and packs), `build.py` (page), `pack.py`, `stdindex.py`, `prelude.nim` |
+| `tools/` | all Nimony or shell: `build.nim` (page), `wb.sh` (tool to wasm), `assets.sh` (std cache and packs, with `pack.nim` and `stdindex.nim`), `prelude.nim` (the std modules to precompile) |
+| `dist/` | the built page, committed; `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to main |
 | `examples/` | solutions used as tests |
 
 ## Build
 
-Only `build.py` is needed to change the UI; the assets are committed.
+Only `build.nim` is needed to change the UI; the assets are committed.
 
 ```sh
 git clone https://github.com/pietroppeter/claude-artifacts ../claude-artifacts   # review mode
-NIMONY=/nimony python3 tools/build.py   # app.nim -> app.js, writes dist/
+NIMONY=/nimony /nimony/bin/nimony c -r tools/build.nim   # from the repo root: app.nim -> app.js, writes dist/
 ```
 
-`dist/` is what gets published. The artifact host serves no `.gz`, so `build.py` writes the assets as `*.gz.b64.txt` and the worker decodes them.
+Commit `dist/`: Pages deploys it as is, and it is also what gets published as the artifact. The artifact host serves no `.gz`, so `build.nim` writes the assets as `*.gz.b64.txt` and the worker decodes them.
 
 To rebuild the toolchain: apply `patches/` to nimony and nativenif (as siblings), build `bin/nimony` and `bin/jorogumo`, copy the nimony checkout to `/nimony`, then `tools/wb.sh nifler2` (and nimsem, shoggoth, jorogumo), copy the `.wasm.gz` files to `app/assets/`, and run `tools/assets.sh`. If the std cache hash changes, update `STD`, `xdir` and `optionkey` in `app/worker.js`.

@@ -1,0 +1,609 @@
+{
+"modules": {
+"seqamync31": {
+"path": "/nimony/lib/std/sequtils.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm"
+]
+},
+"comx8w1kp1": {
+"path": "/nimony/lib/std/complex.nim",
+"deps": [
+"sysvq0asl",
+"mat7cnfv21",
+"comn7pom51",
+"fre3u7p9p1",
+"rou5f6hwp",
+"powl74wog",
+"exphgqim9",
+"trie5hbg31",
+"hypdm0qpw1",
+"spe4dhpe8"
+]
+},
+"party5a2l1": {
+"path": "/nimony/lib/std/parseutils.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1",
+"assy765wm",
+"decf3yauh1"
+]
+},
+"fen2xhzfd": {
+"path": "/nimony/lib/std/fenv.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"assy765wm": {
+"path": "/nimony/lib/std/assertions.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1"
+]
+},
+"optsaet351": {
+"path": "/nimony/lib/std/opt.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"lexkpnqnk": {
+"path": "/nimony/lib/std/lexbase.nim",
+"deps": [
+"sysvq0asl",
+"str7j0ifg",
+"str7oj7yj1",
+"comwsgwbr1",
+"assy765wm"
+]
+},
+"osezuyu63": {
+"path": "/nimony/lib/std/oserrors.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1",
+"err0o7h081"
+]
+},
+"fre3u7p9p1": {
+"path": "/nimony/lib/std/math/frexp.nim",
+"deps": [
+"sysvq0asl",
+"comn7pom51"
+]
+},
+"linxafkvx1": {
+"path": "/nimony/src/lib/lineinfos.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm",
+"has9tn57v"
+]
+},
+"bitekkhcx1": {
+"path": "/nimony/src/lib/bitabs.nim",
+"deps": [
+"sysvq0asl",
+"has9tn57v",
+"assy765wm"
+]
+},
+"ropehwx9": {
+"path": "/nimony/lib/std/ropes.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm",
+"str7oj7yj1",
+"comwsgwbr1",
+"syn1lfpjv"
+]
+},
+"md5achob7": {
+"path": "/nimony/lib/std/md5.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"powl74wog": {
+"path": "/nimony/lib/std/math/power.nim",
+"deps": [
+"sysvq0asl",
+"comn7pom51",
+"fre3u7p9p1",
+"exphgqim9"
+]
+},
+"jso9zkean": {
+"path": "/nimony/lib/std/json.nim",
+"deps": [
+"sysvq0asl",
+"par3gt0jd",
+"str7oj7yj1",
+"comwsgwbr1",
+"party5a2l1",
+"assy765wm",
+"for2ybv4p1",
+"syn1lfpjv",
+"typ2dbfko1",
+"tabcr240b1",
+"optsaet351",
+"nif0bno621",
+"nifvd923d1",
+"bitekkhcx1",
+"linxafkvx1"
+]
+},
+"par3gt0jd": {
+"path": "/nimony/lib/std/parsejson.nim",
+"deps": [
+"sysvq0asl",
+"str7j0ifg",
+"lexkpnqnk",
+"str7oj7yj1",
+"comwsgwbr1",
+"unij9zo1a1",
+"party5a2l1",
+"assy765wm"
+]
+},
+"setv7x0811": {
+"path": "/nimony/lib/std/setutils.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"syn1lfpjv": {
+"path": "/nimony/lib/std/syncio.nim",
+"deps": [
+"sysvq0asl",
+"for2ybv4p1",
+"comwsgwbr1"
+]
+},
+"mat7cnfv21": {
+"path": "/nimony/lib/std/math.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm",
+"fen2xhzfd",
+"comn7pom51",
+"fre3u7p9p1",
+"rou5f6hwp",
+"powl74wog",
+"exphgqim9",
+"trie5hbg31",
+"hypdm0qpw1",
+"spe4dhpe8"
+]
+},
+"has9tn57v": {
+"path": "/nimony/lib/std/hashes.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"aoc83ksdv": {
+"path": "/nimony/lib/std/aoc.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1",
+"str7j0ifg",
+"party5a2l1"
+]
+},
+"ratjq71fe": {
+"path": "/nimony/lib/std/rationals.nim",
+"deps": [
+"sysvq0asl",
+"mat7cnfv21",
+"comn7pom51",
+"fre3u7p9p1",
+"rou5f6hwp",
+"powl74wog",
+"exphgqim9",
+"trie5hbg31",
+"hypdm0qpw1",
+"spe4dhpe8",
+"has9tn57v"
+]
+},
+"sysvq0asl": {
+"path": "/nimony/lib/std/system.nim",
+"deps": []
+},
+"tabcr240b1": {
+"path": "/nimony/lib/std/tables.nim",
+"deps": [
+"sysvq0asl",
+"alg6wab0a",
+"has9tn57v",
+"assy765wm"
+]
+},
+"decf3yauh1": {
+"path": "/nimony/lib/std/private/dec2flt.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"hypdm0qpw1": {
+"path": "/nimony/lib/std/math/hyperbolic.nim",
+"deps": [
+"sysvq0asl",
+"comn7pom51",
+"exphgqim9",
+"powl74wog"
+]
+},
+"comn7pom51": {
+"path": "/nimony/lib/std/math/common.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"opt317r7d": {
+"path": "/nimony/lib/std/options.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1"
+]
+},
+"comwsgwbr1": {
+"path": "/nimony/lib/std/commonio.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"nifvd923d1": {
+"path": "/nimony/src/lib/nifroles.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"exphgqim9": {
+"path": "/nimony/lib/std/math/exponential.nim",
+"deps": [
+"sysvq0asl",
+"comn7pom51",
+"fre3u7p9p1"
+]
+},
+"typ2dbfko1": {
+"path": "/nimony/lib/std/typetraits.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"end8bsy681": {
+"path": "/nimony/lib/std/endians.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"pacrdiokj": {
+"path": "/nimony/lib/std/packedsets.nim",
+"deps": [
+"sysvq0asl",
+"tabcr240b1"
+]
+},
+"nif0bno621": {
+"path": "/nimony/src/lib/nifcore.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm",
+"has9tn57v",
+"bitekkhcx1",
+"linxafkvx1",
+"nifvd923d1"
+]
+},
+"bask3oj7u": {
+"path": "/nimony/lib/std/base64.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"winy909kd": {
+"path": null,
+"deps": [
+"sysvq0asl",
+"wid623gv"
+]
+},
+"alg6wab0a": {
+"path": "/nimony/lib/std/algorithm.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm"
+]
+},
+"wid623gv": {
+"path": "/nimony/lib/std/widestrs.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"trie5hbg31": {
+"path": "/nimony/lib/std/math/trig.nim",
+"deps": [
+"sysvq0asl",
+"comn7pom51",
+"powl74wog"
+]
+},
+"ossk30t39": {
+"path": null,
+"deps": [
+"sysvq0asl"
+]
+},
+"spe4dhpe8": {
+"path": "/nimony/lib/std/math/special.nim",
+"deps": [
+"sysvq0asl",
+"comn7pom51",
+"exphgqim9",
+"powl74wog",
+"rou5f6hwp",
+"trie5hbg31"
+]
+},
+"worgvznjs1": {
+"path": "/nimony/lib/std/wordwrap.nim",
+"deps": [
+"sysvq0asl",
+"str7j0ifg",
+"unij9zo1a1",
+"assy765wm"
+]
+},
+"res96y1dl": {
+"path": "/nimony/lib/std/result.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"str7oj7yj1": {
+"path": "/nimony/lib/std/streams.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1",
+"assy765wm"
+]
+},
+"intjzfpa": {
+"path": "/nimony/lib/std/intsets.nim",
+"deps": [
+"sysvq0asl",
+"tabcr240b1",
+"has9tn57v"
+]
+},
+"staru16dk1": {
+"path": "/nimony/lib/std/stats.nim",
+"deps": [
+"sysvq0asl",
+"mat7cnfv21",
+"comn7pom51",
+"fre3u7p9p1",
+"rou5f6hwp",
+"powl74wog",
+"exphgqim9",
+"trie5hbg31",
+"hypdm0qpw1",
+"spe4dhpe8"
+]
+},
+"mon82i3ln": {
+"path": "/nimony/lib/std/monotimes.nim",
+"deps": [
+"sysvq0asl",
+"timsagyye1"
+]
+},
+"shaw6o8p31": {
+"path": "/nimony/lib/std/sha1.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1"
+]
+},
+"edib0q2sw": {
+"path": "/nimony/lib/std/editdistance.nim",
+"deps": [
+"sysvq0asl",
+"unij9zo1a1"
+]
+},
+"heafumpq21": {
+"path": "/nimony/lib/std/heapqueue.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm"
+]
+},
+"csti83nop": {
+"path": "/nimony/lib/std/cstrutils.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm",
+"str7j0ifg"
+]
+},
+"timsagyye1": {
+"path": "/nimony/lib/std/times.nim",
+"deps": [
+"sysvq0asl",
+"str7j0ifg"
+]
+},
+"bitick8b6": {
+"path": "/nimony/lib/std/bitops.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"set37vj3r": {
+"path": "/nimony/lib/std/sets.nim",
+"deps": [
+"sysvq0asl",
+"tabcr240b1"
+]
+},
+"osc4bsu0d1": {
+"path": null,
+"deps": [
+"sysvq0asl",
+"osezuyu63",
+"syn1lfpjv",
+"comwsgwbr1",
+"assy765wm",
+"wid623gv"
+]
+},
+"for2ybv4p1": {
+"path": "/nimony/lib/std/formatfloat.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"ran6u4hm41": {
+"path": "/nimony/lib/std/random.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"var2oz87u": {
+"path": "/nimony/lib/std/varints.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"criniisdh1": {
+"path": "/nimony/lib/std/critbits.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm"
+]
+},
+"err0o7h081": {
+"path": "/nimony/lib/std/errorcodes/errorcodes_posix.nim",
+"deps": [
+"sysvq0asl"
+]
+},
+"rou5f6hwp": {
+"path": "/nimony/lib/std/math/rounding.nim",
+"deps": [
+"sysvq0asl",
+"comn7pom51"
+]
+},
+"pososrh1q1": {
+"path": null,
+"deps": [
+"sysvq0asl"
+]
+},
+"str7j0ifg": {
+"path": "/nimony/lib/std/strutils.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm",
+"party5a2l1"
+]
+},
+"deq0j1eic": {
+"path": "/nimony/lib/std/deques.nim",
+"deps": [
+"sysvq0asl",
+"assy765wm"
+]
+},
+"unij9zo1a1": {
+"path": "/nimony/lib/std/unicode.nim",
+"deps": [
+"sysvq0asl",
+"syn1lfpjv",
+"comwsgwbr1",
+"assy765wm",
+"str7j0ifg"
+]
+}
+},
+"paths": {
+"/nimony/lib/std/system.nim": "sysvq0asl",
+"/nimony/lib/std/parsejson.nim": "par3gt0jd",
+"/nimony/lib/std/streams.nim": "str7oj7yj1",
+"/nimony/lib/std/commonio.nim": "comwsgwbr1",
+"/nimony/lib/std/parseutils.nim": "party5a2l1",
+"/nimony/lib/std/assertions.nim": "assy765wm",
+"/nimony/lib/std/formatfloat.nim": "for2ybv4p1",
+"/nimony/lib/std/syncio.nim": "syn1lfpjv",
+"/nimony/lib/std/typetraits.nim": "typ2dbfko1",
+"/nimony/lib/std/tables.nim": "tabcr240b1",
+"/nimony/lib/std/opt.nim": "optsaet351",
+"/nimony/src/lib/nifcore.nim": "nif0bno621",
+"/nimony/src/lib/nifroles.nim": "nifvd923d1",
+"/nimony/src/lib/bitabs.nim": "bitekkhcx1",
+"/nimony/src/lib/lineinfos.nim": "linxafkvx1",
+"/nimony/lib/std/strutils.nim": "str7j0ifg",
+"/nimony/lib/std/lexbase.nim": "lexkpnqnk",
+"/nimony/lib/std/unicode.nim": "unij9zo1a1",
+"/nimony/lib/std/hashes.nim": "has9tn57v",
+"/nimony/lib/std/math/common.nim": "comn7pom51",
+"/nimony/lib/std/private/dec2flt.nim": "decf3yauh1",
+"/nimony/lib/std/math.nim": "mat7cnfv21",
+"/nimony/lib/std/math/frexp.nim": "fre3u7p9p1",
+"/nimony/lib/std/math/rounding.nim": "rou5f6hwp",
+"/nimony/lib/std/math/power.nim": "powl74wog",
+"/nimony/lib/std/math/exponential.nim": "exphgqim9",
+"/nimony/lib/std/math/trig.nim": "trie5hbg31",
+"/nimony/lib/std/math/hyperbolic.nim": "hypdm0qpw1",
+"/nimony/lib/std/math/special.nim": "spe4dhpe8",
+"/nimony/lib/std/errorcodes/errorcodes_posix.nim": "err0o7h081",
+"/nimony/lib/std/times.nim": "timsagyye1",
+"/nimony/lib/std/oserrors.nim": "osezuyu63",
+"/nimony/lib/std/widestrs.nim": "wid623gv",
+"/nimony/lib/std/algorithm.nim": "alg6wab0a",
+"/nimony/lib/std/fenv.nim": "fen2xhzfd",
+"/nimony/lib/std/sequtils.nim": "seqamync31",
+"/nimony/lib/std/sets.nim": "set37vj3r",
+"/nimony/lib/std/deques.nim": "deq0j1eic",
+"/nimony/lib/std/heapqueue.nim": "heafumpq21",
+"/nimony/lib/std/intsets.nim": "intjzfpa",
+"/nimony/lib/std/options.nim": "opt317r7d",
+"/nimony/lib/std/critbits.nim": "criniisdh1",
+"/nimony/lib/std/bitops.nim": "bitick8b6",
+"/nimony/lib/std/base64.nim": "bask3oj7u",
+"/nimony/lib/std/packedsets.nim": "pacrdiokj",
+"/nimony/lib/std/rationals.nim": "ratjq71fe",
+"/nimony/lib/std/complex.nim": "comx8w1kp1",
+"/nimony/lib/std/stats.nim": "staru16dk1",
+"/nimony/lib/std/editdistance.nim": "edib0q2sw",
+"/nimony/lib/std/wordwrap.nim": "worgvznjs1",
+"/nimony/lib/std/varints.nim": "var2oz87u",
+"/nimony/lib/std/endians.nim": "end8bsy681",
+"/nimony/lib/std/ropes.nim": "ropehwx9",
+"/nimony/lib/std/cstrutils.nim": "csti83nop",
+"/nimony/lib/std/setutils.nim": "setv7x0811",
+"/nimony/lib/std/result.nim": "res96y1dl",
+"/nimony/lib/std/aoc.nim": "aoc83ksdv",
+"/nimony/lib/std/monotimes.nim": "mon82i3ln",
+"/nimony/lib/std/random.nim": "ran6u4hm41",
+"/nimony/lib/std/json.nim": "jso9zkean",
+"/nimony/lib/std/sha1.nim": "shaw6o8p31",
+"/nimony/lib/std/md5.nim": "md5achob7"
+}
+}
