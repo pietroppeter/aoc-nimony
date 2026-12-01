@@ -10,8 +10,5 @@ bin/nimony w --silentMake -d:linux -d:posix -d:nimNoLibc --nimcache:$W/nc-$n --o
 echo "== $n rc=$?"; grep Error $W/$n.log | sort | uniq -c | sort -rn | head -12
 # relink with host imports: same inputs as the build plan's jorogumo step, in order
 b=$(ls $W/nc-$n/w/*.final.build.nif)
-ins=$(python3 -c "
-import re,sys
-s=open('$b').read(); i=s.index('(do jorogumo'); j=s.index('(output',i)
-print(' '.join(re.findall(r'\(input \"([^\"]+)\"\)', s[i:j])))")
+ins=$(tr '\n' ' ' < $b | sed 's/.*(do jorogumo//; s/(output.*//' | grep -o '(input "[^"]*")' | sed 's/^(input "//; s/")$//' | tr '\n' ' ')
 bin/jorogumo w --plat:standalone --plat:wasm32 --host-imports $JFLAGS -o:$W/$n.wasm $ins && gzip -9kf $W/$n.wasm && ls -la $W/$n.wasm*
