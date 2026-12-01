@@ -148,6 +148,31 @@ main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10
 .flow b{font-family:var(--mono);color:var(--accent)}
 .flow span{font-size:14px;color:var(--muted)}
 .flow div.out{border-color:var(--gold)}
+/* sharing */
+.edtools .share{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.shared-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 8px}
+.shared-head b{font-size:18px}
+.shared-head small{display:block;color:var(--muted);font-size:13px}
+.shared-acts,.sheet-acts{display:flex;flex-wrap:wrap;gap:6px}
+.shared-acts button,.sheet-acts button,.composer button{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;padding:0 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+pre.ro{background:var(--code-bg);border:1px solid var(--line);border-radius:14px;padding:8px 0;margin:0;font:13.5px/1.6 var(--mono);overflow-x:auto}
+pre.ro code{display:block;min-width:max-content}
+pre.ro .ln{display:flex;white-space:pre}
+pre.ro .ln.noted{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+pre.ro .lnum{flex:none;width:4.5ch;border:0;background:none;color:var(--c);text-align:right;padding:0 8px 0 0;font:inherit;min-height:0;position:sticky;left:0;background:var(--code-bg)}
+pre.ro .ln.noted .lnum{color:var(--accent);font-weight:600}
+pre.ro .note,pre.ro .composer{white-space:normal;font:14.5px/1.45 var(--font);margin:4px 10px 6px 5ch;padding:8px 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--gold);max-width:60ch;position:sticky;left:0}
+pre.ro .note .del{float:right;border:0;background:none;color:var(--muted);font-size:18px;min-height:0;padding:0 4px}
+pre.ro .composer textarea{width:100%;font:16px/1.4 var(--font);border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--code-bg);color:var(--ink);margin:6px 0}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet-card{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left)) calc(16px + var(--bot));box-shadow:0 -4px 20px rgba(0,0,0,.2)}
+.sheet-card h2{margin:0 0 4px;font-size:20px}
+.sheet-card .hint{color:var(--muted);font-size:14.5px;margin:0 0 10px}
+.name{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted);margin:6px 0}
+.name input,.sheet-card .url{font:16px var(--font);padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);min-height:44px;width:100%}
+.sheet-card .url{font:13px var(--mono);margin-bottom:10px}
+p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
 
 /* the colours and fonts the review mode uses, for a page that has none of its own (a plain nimib
    page): `:where` weighs nothing, so a page's own tokens (tabelline's, on :root) win */
@@ -269,12 +294,16 @@ dialog.rv-sheet[open] { animation: rv-down .2s ease-out; }
 <div class="load"><span id="load-state">Loading the Nimony toolchain…</span><span class="meter"><i id="meter"></i></span></div>
 
 <section class="panel" id="tab-code">
+  <div id="view" hidden></div>
+  <div id="editor-area">
   <div class="ed">
     <div class="gut"><div id="gut">1</div></div>
     <div class="layer"><pre id="hl" aria-hidden="true"></pre><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
   </div>
-  <div class="edtools"><span id="aoc-link"></span><span><button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  <div class="edtools"><span id="aoc-link"></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  </div>
 </section>
+<div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-body" role="dialog" aria-modal="true"></div></div>
 
 <section class="panel" id="tab-input" hidden>
   <div class="card">
@@ -303,6 +332,7 @@ dialog.rv-sheet[open] { animation: rv-down .2s ease-out; }
 <main>
 <h1 id="about-top">Nimony in your pocket, for Advent of Code</h1>
 <p class="lede">This app compiles Nimony to WebAssembly inside your browser. There is no server and no C compiler: Nimony's own compiler tools, compiled to wasm by Nimony, run in a worker next to the page.</p>
+<p>Source, patches and build scripts: <a href="https://github.com/pietroppeter/aoc-nimony">github.com/pietroppeter/aoc-nimony</a> (MIT).</p>
 <p class="rv-enter"><span class="rv-version">Version 1 · 1 December 2026</span></p>
 <div id="review" hidden data-page="nimony-aoc" data-version="1" data-title="Nimony AoC" data-source="nimony-aoc/src" data-versions=""></div>
 
@@ -320,6 +350,7 @@ dialog.rv-sheet[open] { animation: rv-down .2s ease-out; }
 <h2 id="use"><a href="#about-toc" data-act="jump about-toc">Using it</a></h2>
 <p>Pick the day with the arrows at the top. In <b>Input</b>, paste the puzzle's example and the answers it should give, then your personal puzzle input. Write your solution in <b>Code</b> and tap <b>Test</b> (the example) or <b>Input</b> (your puzzle input). Your program always reads the chosen text as <code>input.txt</code>; <code>example.txt</code> and <code>puzzle.txt</code> are there too.</p>
 <p>The output view shows each <code>Part N: value</code> line as a card, checks it against the expected answer, and has a Copy button for pasting into adventofcode.com. A compile error links to its line in the editor. Code, inputs and answers are saved per day in this browser.</p>
+<p><b>Share</b> under the editor makes a link with your code and your name, compressed into the URL; inputs and answers never leave your browser. The person who opens it sees your code read only and can run it on their own input, <b>fork</b> it into their own day, or tap a line number to leave a note or a question. <b>Send notes</b> makes a new link with the code and the whole discussion, to send back, or copies it as Markdown.</p>
 <p><code>import std/aoc</code> gives <code>lines()</code>, <code>blocks()</code>, <code>grid()</code>, <code>ints(s)</code>, <code>ints64(s)</code>, <code>answer(part, value)</code> and <code>run(solve)</code>. The <b>Std</b> tab browses and searches Nimony's standard library as it is in this build, with its docs and source, plus the language manual and a short "Nimony for AoC" guide.</p>
 
 <h2 id="c-free"><a href="#about-toc" data-act="jump about-toc">Do we need a C compiler? No</a></h2>
@@ -383,7 +414,7 @@ jorogumo w --host-imports …        # relink: syscalls become wasm imports</cod
 <ul>
 <li>Time it on your phone, then cut the dead code elimination step: one wasm instance for all the <code>de</code> runs, or precomputed liveness for std.</li>
 <li>Upstream the two jorogumo patches and a proper wasm arm in std, so <code>nimony w</code> can build the toolchain without the Linux pretence.</li>
-<li>Host it on GitHub Pages too, as an installable page that works offline.</li>
+<li>Make the GitHub Pages version installable and usable offline.</li>
 <li>Multi-file solutions by running nifmake's plan, and a shared <code>utils.nim</code> across days.</li>
 </ul>
 
@@ -428,6 +459,12 @@ const H = window.H = {
     for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === name);
     window.scrollTo(0, 0); H.set("aoc-nimony/tab", name);
   },
+  show(id, on) { const e = $(id); if (e) e.hidden = !on; },
+  // share links: the payload text, deflated, base64url, after #s=
+  share(text) {
+    packShare(text).then((b) => act("shared " + shareBase() + "#s=" + b), (e) => act("badlink Could not make the link: " + e.message));
+  },
+  clearHash() { if (location.hash) history.replaceState(null, "", location.pathname + location.search); },
   scrollTo(id) { requestAnimationFrame(() => { const e = $(id); if (e) e.scrollIntoView({ block: "start" }); }); },
   stdList() {
     const out = []; for (const p of std.files.keys()) if (p.endsWith(".nim")) out.push(p + "\t" + (std.ready.has(p) ? "1" : "0"));
@@ -462,6 +499,25 @@ const H = window.H = {
     compiler.postMessage({ type: "compile", id, code });
   },
 };
+function shareBase() {
+  return /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : "https://pietroppeter.github.io/aoc-nimony/";
+}
+async function packShare(text) {
+  const z = new Blob([new TextEncoder().encode(text)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const b = new Uint8Array(await new Response(z).arrayBuffer());
+  let bin = ""; for (const x of b) bin += String.fromCharCode(x);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function unpackShare(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+}
+function openHash() {
+  const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/); if (!m) return;
+  unpackShare(m[1]).then((t) => act("view " + t), () => act("badlink It may have been cut when copied."));
+}
+window.addEventListener("hashchange", openHash);
 function act(s) { H.arg = s; try { window.NIF && NIF.act(); } catch (e) { console.error(e); } }
 function setRunning(on) { $("runs").hidden = on; $("stop").hidden = !on; }
 function startCompiler() {
@@ -544,7 +600,14 @@ function placeKeys() {
 if (window.visualViewport) { visualViewport.addEventListener("resize", placeKeys); visualViewport.addEventListener("scroll", placeKeys); }
 // every other button: data-act goes to the Nimony side
 document.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-act],[data-copy],[data-copy-editor]"); if (!b) return;
+  if (ev.target.id === "sheet") { act("closesheet"); return; }
+  const b = ev.target.closest("[data-act],[data-copy],[data-copy-editor],[data-share-url]"); if (!b) return;
+  if (b.dataset.shareUrl !== undefined) {
+    const url = b.dataset.shareUrl;
+    if (navigator.share) navigator.share({ title: "Nimony AoC", url }).catch(() => {});
+    else (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => b.textContent = "Link copied", () => {});
+    return;
+  }
   if (b.dataset.copy !== undefined || b.dataset.copyEditor !== undefined) {
     const text = b.dataset.copy !== undefined ? b.dataset.copy : ed.value;
     const old = b.textContent;
@@ -572,6 +635,7 @@ appScript.src = "app.js";
 appScript.onload = () => {
   act("boot");
   H.tab(H.get("aoc-nimony/tab") || "code");
+  openHash();
   loadStd().catch((e) => H.html("std-body", "<p class='empty'>Could not load the std sources: " + String(e.message).replace(/</g, "&lt;") + "</p>"));
 };
 window.addEventListener("error", (e) => { if (String(e.message).includes("nim_exit")) e.preventDefault(); });

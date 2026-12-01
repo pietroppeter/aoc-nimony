@@ -148,6 +148,31 @@ main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10
 .flow b{font-family:var(--mono);color:var(--accent)}
 .flow span{font-size:14px;color:var(--muted)}
 .flow div.out{border-color:var(--gold)}
+/* sharing */
+.edtools .share{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.shared-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 8px}
+.shared-head b{font-size:18px}
+.shared-head small{display:block;color:var(--muted);font-size:13px}
+.shared-acts,.sheet-acts{display:flex;flex-wrap:wrap;gap:6px}
+.shared-acts button,.sheet-acts button,.composer button{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;padding:0 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+pre.ro{background:var(--code-bg);border:1px solid var(--line);border-radius:14px;padding:8px 0;margin:0;font:13.5px/1.6 var(--mono);overflow-x:auto}
+pre.ro code{display:block;min-width:max-content}
+pre.ro .ln{display:flex;white-space:pre}
+pre.ro .ln.noted{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+pre.ro .lnum{flex:none;width:4.5ch;border:0;background:none;color:var(--c);text-align:right;padding:0 8px 0 0;font:inherit;min-height:0;position:sticky;left:0;background:var(--code-bg)}
+pre.ro .ln.noted .lnum{color:var(--accent);font-weight:600}
+pre.ro .note,pre.ro .composer{white-space:normal;font:14.5px/1.45 var(--font);margin:4px 10px 6px 5ch;padding:8px 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--gold);max-width:60ch;position:sticky;left:0}
+pre.ro .note .del{float:right;border:0;background:none;color:var(--muted);font-size:18px;min-height:0;padding:0 4px}
+pre.ro .composer textarea{width:100%;font:16px/1.4 var(--font);border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--code-bg);color:var(--ink);margin:6px 0}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet-card{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left)) calc(16px + var(--bot));box-shadow:0 -4px 20px rgba(0,0,0,.2)}
+.sheet-card h2{margin:0 0 4px;font-size:20px}
+.sheet-card .hint{color:var(--muted);font-size:14.5px;margin:0 0 10px}
+.name{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted);margin:6px 0}
+.name input,.sheet-card .url{font:16px var(--font);padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);min-height:44px;width:100%}
+.sheet-card .url{font:13px var(--mono);margin-bottom:10px}
+p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
 /*REVIEW_CSS*/
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:600px){main table{font-size:13px}}
@@ -169,12 +194,16 @@ main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10
 <div class="load"><span id="load-state">Loading the Nimony toolchain…</span><span class="meter"><i id="meter"></i></span></div>
 
 <section class="panel" id="tab-code">
+  <div id="view" hidden></div>
+  <div id="editor-area">
   <div class="ed">
     <div class="gut"><div id="gut">1</div></div>
     <div class="layer"><pre id="hl" aria-hidden="true"></pre><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
   </div>
-  <div class="edtools"><span id="aoc-link"></span><span><button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  <div class="edtools"><span id="aoc-link"></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  </div>
 </section>
+<div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-body" role="dialog" aria-modal="true"></div></div>
 
 <section class="panel" id="tab-input" hidden>
   <div class="card">
@@ -243,6 +272,12 @@ const H = window.H = {
     for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === name);
     window.scrollTo(0, 0); H.set("aoc-nimony/tab", name);
   },
+  show(id, on) { const e = $(id); if (e) e.hidden = !on; },
+  // share links: the payload text, deflated, base64url, after #s=
+  share(text) {
+    packShare(text).then((b) => act("shared " + shareBase() + "#s=" + b), (e) => act("badlink Could not make the link: " + e.message));
+  },
+  clearHash() { if (location.hash) history.replaceState(null, "", location.pathname + location.search); },
   scrollTo(id) { requestAnimationFrame(() => { const e = $(id); if (e) e.scrollIntoView({ block: "start" }); }); },
   stdList() {
     const out = []; for (const p of std.files.keys()) if (p.endsWith(".nim")) out.push(p + "\t" + (std.ready.has(p) ? "1" : "0"));
@@ -277,6 +312,25 @@ const H = window.H = {
     compiler.postMessage({ type: "compile", id, code });
   },
 };
+function shareBase() {
+  return /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : "https://pietroppeter.github.io/aoc-nimony/";
+}
+async function packShare(text) {
+  const z = new Blob([new TextEncoder().encode(text)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const b = new Uint8Array(await new Response(z).arrayBuffer());
+  let bin = ""; for (const x of b) bin += String.fromCharCode(x);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function unpackShare(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+}
+function openHash() {
+  const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/); if (!m) return;
+  unpackShare(m[1]).then((t) => act("view " + t), () => act("badlink It may have been cut when copied."));
+}
+window.addEventListener("hashchange", openHash);
 function act(s) { H.arg = s; try { window.NIF && NIF.act(); } catch (e) { console.error(e); } }
 function setRunning(on) { $("runs").hidden = on; $("stop").hidden = !on; }
 function startCompiler() {
@@ -359,7 +413,14 @@ function placeKeys() {
 if (window.visualViewport) { visualViewport.addEventListener("resize", placeKeys); visualViewport.addEventListener("scroll", placeKeys); }
 // every other button: data-act goes to the Nimony side
 document.addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-act],[data-copy],[data-copy-editor]"); if (!b) return;
+  if (ev.target.id === "sheet") { act("closesheet"); return; }
+  const b = ev.target.closest("[data-act],[data-copy],[data-copy-editor],[data-share-url]"); if (!b) return;
+  if (b.dataset.shareUrl !== undefined) {
+    const url = b.dataset.shareUrl;
+    if (navigator.share) navigator.share({ title: "Nimony AoC", url }).catch(() => {});
+    else (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => b.textContent = "Link copied", () => {});
+    return;
+  }
   if (b.dataset.copy !== undefined || b.dataset.copyEditor !== undefined) {
     const text = b.dataset.copy !== undefined ? b.dataset.copy : ed.value;
     const old = b.textContent;
@@ -387,6 +448,7 @@ appScript.src = "app.js";
 appScript.onload = () => {
   act("boot");
   H.tab(H.get("aoc-nimony/tab") || "code");
+  openHash();
   loadStd().catch((e) => H.html("std-body", "<p class='empty'>Could not load the std sources: " + String(e.message).replace(/</g, "&lt;") + "</p>"));
 };
 window.addEventListener("error", (e) => { if (String(e.message).includes("nim_exit")) e.preventDefault(); });
