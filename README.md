@@ -4,7 +4,7 @@ Solve Advent of Code on your phone, in [Nimony](https://github.com/nim-lang/nimo
 Nimony's own compiler tools, compiled to WebAssembly by Nimony, run in a browser worker and compile your solution to wasm.
 The app itself (`app/app.nim`) is Nimony too, compiled with `nimony j --browser`.
 
-Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claude.ai artifact](https://claude.ai/artifact/WZZ5NErntvPv2613VjghKe)). Its About tab is the full write-up: pipeline, patches, numbers, limits and bugs found.
+License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claude.ai artifact](https://claude.ai/artifact/WZZ5NErntvPv2613VjghKe)). Its About tab is the full write-up: pipeline, patches, numbers, limits and bugs found.
 
 ## Layout
 
