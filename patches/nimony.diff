@@ -1,0 +1,726 @@
+diff --git a/lib/std/cpuinfo.nim b/lib/std/cpuinfo.nim
+index 6add6a08..f144d266 100644
+--- a/lib/std/cpuinfo.nim
++++ b/lib/std/cpuinfo.nim
+@@ -14,7 +14,9 @@
+ #   asssert countProcessors() > 0
+ 
+ 
+-when defined(js):
++when defined(wasm32) and defined(standalone):
++  proc countProcessorsImpl(): int = 1
++elif defined(js):
+   import std/jsffi
+   proc countProcessorsImpl(): int =
+     when defined(nodejs):
+diff --git a/lib/std/errorcodes/errorcodes_posix.nim b/lib/std/errorcodes/errorcodes_posix.nim
+index 93774a09..9f533a13 100644
+--- a/lib/std/errorcodes/errorcodes_posix.nim
++++ b/lib/std/errorcodes/errorcodes_posix.nim
+@@ -3,7 +3,7 @@
+ when not defined(nimony):
+   import errorcodes
+ 
+-when defined(linux):
++when defined(linux) or (defined(wasm32) and defined(standalone)):
+   proc posixToErrorCode*(err: int32): ErrorCode =
+     if err == 0'i32:
+       Success
+diff --git a/lib/std/memfiles.nim b/lib/std/memfiles.nim
+index 77c2e899..51ecaa89 100644
+--- a/lib/std/memfiles.nim
++++ b/lib/std/memfiles.nim
+@@ -1,292 +1,315 @@
+ ## This module provides support for `memory mapped files`:idx:
+ ## (Posix's `mmap`:idx:) on the different operating systems.
+ 
++when defined(wasm32) and defined(standalone):
++  # Freestanding wasm with a host file system (`jorogumo w --host-imports`):
++  # no mmap, so a "mapped" file is the whole file read into the heap.
++  import assertions, syncio
++  type
++    MemFile* = object
++      mem*: unchecked pointer
++      size*: int
++      handle*: cint
++  proc open*(filename: string, mode: FileMode = fmRead,
++             mappedSize = -1, offset = 0, newFileSize = -1,
++             allowRemap = false, mapFlags = cint(-1)): MemFile {.raises.} =
++    let s = readFile(filename)
++    result = MemFile(mem: nil, size: s.len, handle: -1)
++    let p = alloc(s.len + 1)
++    if s.len > 0: copyMem(p, readRawData(s, 0), s.len)
++    cast[ptr UncheckedArray[char]](p)[s.len] = '\0'
++    result.mem = p
++  proc close*(f: var MemFile) {.raises.} =
++    if f.mem != nil: dealloc(f.mem)
++    f.mem = nil
++    f.size = 0
++else:
+ 
+ 
+-import assertions, syncio
+-
+-when defined(windows):
+-  import windows / winlean
+-  import widestrs
+-elif defined(posix):
+-  import posix / posix
++  import assertions, syncio
+ 
+-  when defined(osx):
+-    proc createOpen(path: cstring; flags: cint): cint {.varargs, importc: "open", sideEffect.}
+-      ## `posix.open` with a variadic C prototype, like libc's. `posix.open` is
+-      ## fixed-arity, and on Apple arm64 a variadic argument goes on the stack
+-      ## rather than in a register, so libc would read a garbage `mode`.
++  when defined(windows):
++    import windows / winlean
++    import widestrs
++  elif defined(posix):
++    import posix / posix
++
++    when defined(osx):
++      proc createOpen(path: cstring; flags: cint): cint {.varargs, importc: "open", sideEffect.}
++        ## `posix.open` with a variadic C prototype, like libc's. `posix.open` is
++        ## fixed-arity, and on Apple arm64 a variadic argument goes on the stack
++        ## rather than in a register, so libc would read a garbage `mode`.
++    else:
++      template createOpen(path: cstring; flags: cint; mode: Mode): cint = open(path, flags, mode)
+   else:
+-    template createOpen(path: cstring; flags: cint; mode: Mode): cint = open(path, flags, mode)
+-else:
+-  {.error: "the memfiles module is not supported on your operating system!".}
+-
+-import std/oserrors
++    {.error: "the memfiles module is not supported on your operating system!".}
+ 
+-# TODO: Remove following dummy types when fixed https://github.com/nim-lang/nimony/issues/965
+-when not defined(windows):
+-  type
+-    Handle = bool
++  import std/oserrors
+ 
+-type
+-  MemFile* = object      ## represents a memory mapped file
+-    mem*: unchecked pointer ## a pointer to the memory mapped file. The pointer
+-                            ## can be used directly to change the contents of the
+-                            ## file, if it was opened with write access.
+-    size*: int              ## size of the memory mapped file
++  # TODO: Remove following dummy types when fixed https://github.com/nim-lang/nimony/issues/965
++  when not defined(windows):
++    type
++      Handle = bool
+ 
+-    when defined(windows):
+-      fHandle*: Handle   ## **Caution**: Windows specific public field to allow
+-                         ## even more low level trickery.
+-      mapHandle*: Handle ## **Caution**: Windows specific public field.
+-      wasOpened*: bool   ## **Caution**: Windows specific public field.
+-    else:
+-      handle*: cint      ## **Caution**: Posix specific public field.
+-      flags: cint        ## **Caution**: Platform specific private field.
++  type
++    MemFile* = object      ## represents a memory mapped file
++      mem*: unchecked pointer ## a pointer to the memory mapped file. The pointer
++                              ## can be used directly to change the contents of the
++                              ## file, if it was opened with write access.
++      size*: int              ## size of the memory mapped file
++
++      when defined(windows):
++        fHandle*: Handle   ## **Caution**: Windows specific public field to allow
++                           ## even more low level trickery.
++        mapHandle*: Handle ## **Caution**: Windows specific public field.
++        wasOpened*: bool   ## **Caution**: Windows specific public field.
++      else:
++        handle*: cint      ## **Caution**: Posix specific public field.
++        flags: cint        ## **Caution**: Platform specific private field.
+ 
+-when defined(windows):
+-  type OsFileHandle = Handle
+-else:
+-  type OsFileHandle = cint
+-
+-proc setFileSize(fh: OsFileHandle, newFileSize = -1, oldSize = -1): OSErrorCode =
+-  ## Set the size of open file pointed to by `fh` to `newFileSize` if != -1,
+-  ## allocating | freeing space from the file system.  This routine returns the
+-  ## last OSErrorCode found rather than raising to support old rollback/clean-up
+-  ## code style. [ Should maybe move to std/osfiles. ]
+-  result = OSErrorCode(0)
+-  if newFileSize < 0 or newFileSize == oldSize:
+-    return result
+   when defined(windows):
+-    var sizeHigh = LONG((newFileSize shr 32))
+-    let sizeLow = LONG((newFileSize and 0xffffffff))
+-    let status = setFilePointer(fh, sizeLow, addr(sizeHigh), FILE_BEGIN)
+-    let lastErr = osLastError()
+-    if (status == INVALID_SET_FILE_POINTER and lastErr.int32 != NO_ERROR) or
+-        setEndOfFile(fh).isFail:
+-      result = lastErr
++    type OsFileHandle = Handle
+   else:
+-    if newFileSize > oldSize: # grow the file
+-      var e: cint = cint(0) # posix_fallocate truncates up when needed.
+-      when declared(posix_fallocate):
+-        while (e = posix_fallocate(fh, 0, newFileSize); e == EINTR):
+-          discard
+-      if e == EINVAL or e == EOPNOTSUPP:
+-        # fallback arguable; Most portable but allows SEGV
+-        let r = pcall(ftruncate(fh, newFileSize))
+-        if r < 0: result = OSErrorCode(int32(0 - r))
+-      elif e != 0:
+-        result = OSErrorCode(e) # posix_fallocate returns the error code directly
+-    else: # shrink the file
+-      let r = pcall(ftruncate(fh.cint, newFileSize))
+-      if r < 0: result = OSErrorCode(int32(0 - r))
+-
+-proc open*(filename: string, mode: FileMode = fmRead,
+-           mappedSize = -1, offset = 0, newFileSize = -1,
+-           allowRemap = false, mapFlags = cint(-1)): MemFile {.raises.} =
+-  ## opens a memory mapped file. If this fails, `OSError` is raised.
+-  ##
+-  ## `newFileSize` can only be set if the file does not exist and is opened
+-  ## with write access (e.g., with fmReadWrite).
+-  ##
+-  ##`mappedSize` and `offset`
+-  ## can be used to map only a slice of the file.
+-  ##
+-  ## `offset` must be multiples of the page size of your OS
+-  ## (usually 4K or 8K but is unique to your OS)
+-  ##
+-  ## `allowRemap` only needs to be true if you want to call `mapMem` on
+-  ## the resulting MemFile; else file handles are not kept open.
+-  ##
+-  ## `mapFlags` allows callers to override default choices for memory mapping
+-  ## flags with a bitwise mask of a variety of likely platform-specific flags
+-  ## which may be ignored or even cause `open` to fail if misspecified.
+-  ##
+-  ## Example:
+-  ##
+-  ##   ```nim
+-  ##   var
+-  ##     mm, mm_full, mm_half: MemFile
+-  ##
+-  ##   mm = memfiles.open("/tmp/test.mmap", mode = fmWrite, newFileSize = 1024)    # Create a new file
+-  ##   mm.close()
+-  ##
+-  ##   # Read the whole file, would fail if newFileSize was set
+-  ##   mm_full = memfiles.open("/tmp/test.mmap", mode = fmReadWrite, mappedSize = -1)
+-  ##
+-  ##   # Read the first 512 bytes
+-  ##   mm_half = memfiles.open("/tmp/test.mmap", mode = fmReadWrite, mappedSize = 512)
+-  ##   ```
+-  result = default(MemFile)
+-  # The file can be resized only when write mode is used:
+-  if mode == fmAppend:
+-    # quit "The append mode is not supported."
+-    raise BadOperation
+-
+-  assert newFileSize == -1 or mode != fmRead
+-  var readonly = mode == fmRead
+-
+-  template rollback =
+-    result.mem = nil
+-    result.size = 0
+-
+-  when defined(windows):
+-    let desiredAccess = GENERIC_READ
+-    # A read-only mapping lets other processes rename or replace the file
+-    # meanwhile, as POSIX does: without `FILE_SHARE_DELETE` the open fails
+-    # with a sharing violation while one of them moves a file into its place.
+-    let shareMode = if readonly: FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE
+-                    else: FILE_SHARE_READ
+-    let flags = FILE_FLAG_RANDOM_ACCESS
+-
+-    template fail(errCode: OSErrorCode, msg: string) =
+-      rollback()
+-      if not result.fHandle.isNil: discard closeHandle(result.fHandle)
+-      if not result.mapHandle.isNil: discard closeHandle(result.mapHandle)
+-      raiseOSError(errCode, msg)
+-      # return false
+-      #raise newException(IOError, msg)
+-
+-    var filename = filename
+-    result.fHandle = createFileW(newWideCString(filename).toWideCString,
+-                                # GENERIC_ALL != (GENERIC_READ or GENERIC_WRITE)
+-                                if readonly: desiredAccess else: desiredAccess or GENERIC_WRITE,
+-                                if readonly: shareMode else: shareMode or FILE_SHARE_WRITE,
+-                                nil,
+-                                if newFileSize != -1: CREATE_ALWAYS else: OPEN_EXISTING,
+-                                if readonly: FILE_ATTRIBUTE_READONLY or flags
+-                                else: FILE_ATTRIBUTE_NORMAL or flags,
+-                                Handle 0)
+-
+-    if result.fHandle == INVALID_HANDLE_VALUE:
+-      fail(osLastError(), "error opening file")
+-
+-    if (let e = setFileSize(result.fHandle, newFileSize);
+-        e != 0.OSErrorCode): fail(e, "error setting file size")
+-
+-    # since the strings are always 'nil', we simply always call
+-    # CreateFileMappingW which should be slightly faster anyway:
+-    result.mapHandle = createFileMappingW(
+-      result.fHandle, nil,
+-      if readonly: PAGE_READONLY else: PAGE_READWRITE,
+-      0, 0, nil)
+-
+-    if result.mapHandle.isNil:
+-      fail(osLastError(), "error creating mapping")
+-
+-    result.mem = mapViewOfFileEx(
+-      result.mapHandle,
+-      if readonly: FILE_MAP_READ else: FILE_MAP_READ or FILE_MAP_WRITE,
+-      DWORD(offset shr 32),
+-      DWORD(offset and 0xffffffff),
+-      WinSizeT(if mappedSize == -1: 0 else: mappedSize),
+-      nil)
+-
+-    if result.mem == nil:
+-      fail(osLastError(), "error mapping view")
+-
+-    var hi: DWORD = DWORD(0)
+-    let low = getFileSize(result.fHandle, addr(hi))
+-    if low == INVALID_FILE_SIZE:
+-      fail(osLastError(), "error getting file size")
++    type OsFileHandle = cint
++
++  proc setFileSize(fh: OsFileHandle, newFileSize = -1, oldSize = -1): OSErrorCode =
++    ## Set the size of open file pointed to by `fh` to `newFileSize` if != -1,
++    ## allocating | freeing space from the file system.  This routine returns the
++    ## last OSErrorCode found rather than raising to support old rollback/clean-up
++    ## code style. [ Should maybe move to std/osfiles. ]
++    result = OSErrorCode(0)
++    if newFileSize < 0 or newFileSize == oldSize:
++      return result
++    when defined(windows):
++      var sizeHigh = LONG((newFileSize shr 32))
++      let sizeLow = LONG((newFileSize and 0xffffffff))
++      let status = setFilePointer(fh, sizeLow, addr(sizeHigh), FILE_BEGIN)
++      let lastErr = osLastError()
++      if (status == INVALID_SET_FILE_POINTER and lastErr.int32 != NO_ERROR) or
++          setEndOfFile(fh).isFail:
++        result = lastErr
+     else:
+-      var fileSize = (int64(hi) shl 32) or int64(uint32(low))
+-      if mappedSize != -1: result.size = min(fileSize, mappedSize).int
+-      else: result.size = fileSize.int
+-
+-    result.wasOpened = true
+-    if not allowRemap and result.fHandle != INVALID_HANDLE_VALUE:
+-      if closeHandle(result.fHandle).isSuccess:
+-        result.fHandle = INVALID_HANDLE_VALUE
++      if newFileSize > oldSize: # grow the file
++        var e: cint = cint(0) # posix_fallocate truncates up when needed.
++        when declared(posix_fallocate):
++          while (e = posix_fallocate(fh, 0, newFileSize); e == EINTR):
++            discard
++        if e == EINVAL or e == EOPNOTSUPP:
++          # fallback arguable; Most portable but allows SEGV
++          let r = pcall(ftruncate(fh, newFileSize))
++          if r < 0: result = OSErrorCode(int32(0 - r))
++        elif e != 0:
++          result = OSErrorCode(e) # posix_fallocate returns the error code directly
++      else: # shrink the file
++        let r = pcall(ftruncate(fh.cint, newFileSize))
++        if r < 0: result = OSErrorCode(int32(0 - r))
+ 
+-  else:
+-    template fail(errCode: OSErrorCode, msg: string) =
+-      rollback()
+-      if result.handle >= 0: discard close(result.handle)
+-      raiseOSError(errCode, msg)
++  proc open*(filename: string, mode: FileMode = fmRead,
++             mappedSize = -1, offset = 0, newFileSize = -1,
++             allowRemap = false, mapFlags = cint(-1)): MemFile {.raises.} =
++    ## opens a memory mapped file. If this fails, `OSError` is raised.
++    ##
++    ## `newFileSize` can only be set if the file does not exist and is opened
++    ## with write access (e.g., with fmReadWrite).
++    ##
++    ##`mappedSize` and `offset`
++    ## can be used to map only a slice of the file.
++    ##
++    ## `offset` must be multiples of the page size of your OS
++    ## (usually 4K or 8K but is unique to your OS)
++    ##
++    ## `allowRemap` only needs to be true if you want to call `mapMem` on
++    ## the resulting MemFile; else file handles are not kept open.
++    ##
++    ## `mapFlags` allows callers to override default choices for memory mapping
++    ## flags with a bitwise mask of a variety of likely platform-specific flags
++    ## which may be ignored or even cause `open` to fail if misspecified.
++    ##
++    ## Example:
++    ##
++    ##   ```nim
++    ##   var
++    ##     mm, mm_full, mm_half: MemFile
++    ##
++    ##   mm = memfiles.open("/tmp/test.mmap", mode = fmWrite, newFileSize = 1024)    # Create a new file
++    ##   mm.close()
++    ##
++    ##   # Read the whole file, would fail if newFileSize was set
++    ##   mm_full = memfiles.open("/tmp/test.mmap", mode = fmReadWrite, mappedSize = -1)
++    ##
++    ##   # Read the first 512 bytes
++    ##   mm_half = memfiles.open("/tmp/test.mmap", mode = fmReadWrite, mappedSize = 512)
++    ##   ```
++    result = default(MemFile)
++    # The file can be resized only when write mode is used:
++    if mode == fmAppend:
++      # quit "The append mode is not supported."
++      raise BadOperation
++
++    assert newFileSize == -1 or mode != fmRead
++    var readonly = mode == fmRead
++
++    template rollback =
++      result.mem = nil
++      result.size = 0
+ 
+-    var flags = (if readonly: O_RDONLY else: O_RDWR) or O_CLOEXEC
++    when defined(windows):
++      let desiredAccess = GENERIC_READ
++      # A read-only mapping lets other processes rename or replace the file
++      # meanwhile, as POSIX does: without `FILE_SHARE_DELETE` the open fails
++      # with a sharing violation while one of them moves a file into its place.
++      let shareMode = if readonly: FILE_SHARE_READ or FILE_SHARE_WRITE or FILE_SHARE_DELETE
++                      else: FILE_SHARE_READ
++      let flags = FILE_FLAG_RANDOM_ACCESS
++
++      template fail(errCode: OSErrorCode, msg: string) =
++        rollback()
++        if not result.fHandle.isNil: discard closeHandle(result.fHandle)
++        if not result.mapHandle.isNil: discard closeHandle(result.mapHandle)
++        raiseOSError(errCode, msg)
++        # return false
++        #raise newException(IOError, msg)
+ 
+-    if newFileSize != -1:
+-      flags = flags or O_CREAT or O_TRUNC
+-      var permissionsMode = Mode(S_IRUSR or S_IWUSR)
+-      var filename = filename
+-      let fc = filename.toCString()
+-      if fc.isNil:
+-        raise OutOfMemError
+-      result.handle = cint(pcall(createOpen(fc, flags, permissionsMode)))
+-      if result.handle >= 0:
+-        if (let e = setFileSize(result.handle, newFileSize);
+-            e != 0.OSErrorCode): fail(e, "error setting file size")
+-    else:
+       var filename = filename
+-      let fc = filename.toCString()
+-      if fc.isNil:
+-        raise OutOfMemError
+-      result.handle = cint(pcall(open(fc, flags)))
+-
+-    if result.handle < 0:
+-      fail(OSErrorCode(int32(0 - result.handle)), "error opening file")
+-
+-    if mappedSize != -1: # XXX Logic here differs from `when windows` branch ..
+-      result.size = mappedSize # .. which always fstats&Uses min(mappedSize, st).
+-    else: # if newFileSize!=-1: result.size=newFileSize # if trust setFileSize
+-      var stat: Stat = default(Stat) # ^^.. but some FSes (eg. Linux HugeTLBfs) round to 2MiB.
+-      let sr = pcall(fstat(result.handle, stat))
+-      if sr >= 0:
+-        result.size = stat.st_size.int # int may be 32-bit-unsafe for 2..<4 GiB
++      result.fHandle = createFileW(newWideCString(filename).toWideCString,
++                                  # GENERIC_ALL != (GENERIC_READ or GENERIC_WRITE)
++                                  if readonly: desiredAccess else: desiredAccess or GENERIC_WRITE,
++                                  if readonly: shareMode else: shareMode or FILE_SHARE_WRITE,
++                                  nil,
++                                  if newFileSize != -1: CREATE_ALWAYS else: OPEN_EXISTING,
++                                  if readonly: FILE_ATTRIBUTE_READONLY or flags
++                                  else: FILE_ATTRIBUTE_NORMAL or flags,
++                                  Handle 0)
++
++      if result.fHandle == INVALID_HANDLE_VALUE:
++        fail(osLastError(), "error opening file")
++
++      if (let e = setFileSize(result.fHandle, newFileSize);
++          e != 0.OSErrorCode): fail(e, "error setting file size")
++
++      # since the strings are always 'nil', we simply always call
++      # CreateFileMappingW which should be slightly faster anyway:
++      result.mapHandle = createFileMappingW(
++        result.fHandle, nil,
++        if readonly: PAGE_READONLY else: PAGE_READWRITE,
++        0, 0, nil)
++
++      if result.mapHandle.isNil:
++        fail(osLastError(), "error creating mapping")
++
++      result.mem = mapViewOfFileEx(
++        result.mapHandle,
++        if readonly: FILE_MAP_READ else: FILE_MAP_READ or FILE_MAP_WRITE,
++        DWORD(offset shr 32),
++        DWORD(offset and 0xffffffff),
++        WinSizeT(if mappedSize == -1: 0 else: mappedSize),
++        nil)
++
++      if result.mem == nil:
++        fail(osLastError(), "error mapping view")
++
++      var hi: DWORD = DWORD(0)
++      let low = getFileSize(result.fHandle, addr(hi))
++      if low == INVALID_FILE_SIZE:
++        fail(osLastError(), "error getting file size")
+       else:
+-        fail(OSErrorCode(int32(0 - sr)), "error getting file size")
++        var fileSize = (int64(hi) shl 32) or int64(uint32(low))
++        if mappedSize != -1: result.size = min(fileSize, mappedSize).int
++        else: result.size = fileSize.int
+ 
+-    result.flags = if mapFlags == cint(-1): MAP_SHARED else: mapFlags
+-    # Ensure exactly one of MAP_PRIVATE cr MAP_SHARED is set
+-    if int(result.flags and MAP_PRIVATE) == 0:
+-      result.flags = result.flags or MAP_SHARED
++      result.wasOpened = true
++      if not allowRemap and result.fHandle != INVALID_HANDLE_VALUE:
++        if closeHandle(result.fHandle).isSuccess:
++          result.fHandle = INVALID_HANDLE_VALUE
+ 
+-    let pr = if readonly: PROT_READ else: PROT_READ or PROT_WRITE
+-    result.mem = mmap(nil, csize_t(result.size), pr, result.flags, result.handle, offset)
+-    if mmapFailed(result.mem):
+-      fail(OSErrorCode(mmapErrno(result.mem)), "file mapping failed")
+-
+-    if not allowRemap and result.handle >= 0:
+-      if pcall(close(result.handle)) >= 0:
+-        result.handle = -1
+-
+-proc close*(f: var MemFile) {.raises.} =
+-  ## closes the memory mapped file `f`. All changes are written back to the
+-  ## file system, if `f` was opened with write access.
+-
+-  var error = false
+-  var lastErr {.noinit.}: OSErrorCode
++    else:
++      template fail(errCode: OSErrorCode, msg: string) =
++        rollback()
++        if result.handle >= 0: discard close(result.handle)
++        raiseOSError(errCode, msg)
++
++      var flags = (if readonly: O_RDONLY else: O_RDWR) or O_CLOEXEC
++
++      if newFileSize != -1:
++        flags = flags or O_CREAT or O_TRUNC
++        var permissionsMode = Mode(S_IRUSR or S_IWUSR)
++        var filename = filename
++        let fc = filename.toCString()
++        if fc.isNil:
++          raise OutOfMemError
++        result.handle = cint(pcall(createOpen(fc, flags, permissionsMode)))
++        if result.handle >= 0:
++          if (let e = setFileSize(result.handle, newFileSize);
++              e != 0.OSErrorCode): fail(e, "error setting file size")
++      else:
++        var filename = filename
++        let fc = filename.toCString()
++        if fc.isNil:
++          raise OutOfMemError
++        result.handle = cint(pcall(open(fc, flags)))
++
++      if result.handle < 0:
++        fail(OSErrorCode(int32(0 - result.handle)), "error opening file")
++
++      if mappedSize != -1: # XXX Logic here differs from `when windows` branch ..
++        result.size = mappedSize # .. which always fstats&Uses min(mappedSize, st).
++      else: # if newFileSize!=-1: result.size=newFileSize # if trust setFileSize
++        var stat: Stat = default(Stat) # ^^.. but some FSes (eg. Linux HugeTLBfs) round to 2MiB.
++        let sr = pcall(fstat(result.handle, stat))
++        if sr >= 0:
++          result.size = stat.st_size.int # int may be 32-bit-unsafe for 2..<4 GiB
++        else:
++          fail(OSErrorCode(int32(0 - sr)), "error getting file size")
++
++      result.flags = if mapFlags == cint(-1): MAP_SHARED else: mapFlags
++      # Ensure exactly one of MAP_PRIVATE cr MAP_SHARED is set
++      if int(result.flags and MAP_PRIVATE) == 0:
++        result.flags = result.flags or MAP_SHARED
++
++      let pr = if readonly: PROT_READ else: PROT_READ or PROT_WRITE
++      result.mem = mmap(nil, csize_t(result.size), pr, result.flags, result.handle, offset)
++      if mmapFailed(result.mem):
++        fail(OSErrorCode(mmapErrno(result.mem)), "file mapping failed")
++
++      if not allowRemap and result.handle >= 0:
++        if pcall(close(result.handle)) >= 0:
++          result.handle = -1
++
++  proc close*(f: var MemFile) {.raises.} =
++    ## closes the memory mapped file `f`. All changes are written back to the
++    ## file system, if `f` was opened with write access.
++
++    var error = false
++    var lastErr {.noinit.}: OSErrorCode
+ 
+-  when defined(windows):
+-    if f.wasOpened:
+-      error = unmapViewOfFile(f.mem).isFail
+-      if not error:
+-        error = closeHandle(f.mapHandle).isFail
+-        if not error and f.fHandle != INVALID_HANDLE_VALUE:
+-          discard closeHandle(f.fHandle)
+-          f.fHandle = INVALID_HANDLE_VALUE
+-      if error:
+-        lastErr = osLastError()
+-  else:
+-    let mr = pcall(munmap(f.mem, csize_t(f.size)))
+-    error = mr < 0
+-    lastErr = if mr < 0: OSErrorCode(int32(0 - mr)) else: OSErrorCode(0)
+-    if f.handle >= 0:
+-      let cr = pcall(close(f.handle))
+-      if cr < 0:
+-        error = true
+-        lastErr = OSErrorCode(int32(0 - cr))
+-
+-  f.size = 0
+-  f.mem = nil
++    when defined(windows):
++      if f.wasOpened:
++        error = unmapViewOfFile(f.mem).isFail
++        if not error:
++          error = closeHandle(f.mapHandle).isFail
++          if not error and f.fHandle != INVALID_HANDLE_VALUE:
++            discard closeHandle(f.fHandle)
++            f.fHandle = INVALID_HANDLE_VALUE
++        if error:
++          lastErr = osLastError()
++    else:
++      let mr = pcall(munmap(f.mem, csize_t(f.size)))
++      error = mr < 0
++      lastErr = if mr < 0: OSErrorCode(int32(0 - mr)) else: OSErrorCode(0)
++      if f.handle >= 0:
++        let cr = pcall(close(f.handle))
++        if cr < 0:
++          error = true
++          lastErr = OSErrorCode(int32(0 - cr))
++
++    f.size = 0
++    f.mem = nil
+ 
+-  when defined(windows):
+-    f.fHandle = Handle 0
+-    f.mapHandle = Handle 0
+-    f.wasOpened = false
+-  else:
+-    f.handle = -1
++    when defined(windows):
++      f.fHandle = Handle 0
++      f.mapHandle = Handle 0
++      f.wasOpened = false
++    else:
++      f.handle = -1
+ 
+-  if error: raiseOSError(lastErr)
++    if error: raiseOSError(lastErr)
+diff --git a/lib/std/posix/linux/types.nim b/lib/std/posix/linux/types.nim
+index 86a585ac..d7c49163 100644
+--- a/lib/std/posix/linux/types.nim
++++ b/lib/std/posix/linux/types.nim
+@@ -34,7 +34,7 @@ when defined(amd64):
+ elif defined(arm64):
+   include "arm64/types"
+   include "arm64/consts"
+-elif defined(i386):
++elif defined(i386) or defined(wasm32):
+   include "i386/types"
+   include "i386/consts"
+ elif defined(arm):
+diff --git a/lib/std/system.nim b/lib/std/system.nim
+index f93a1cf5..cf750ba2 100644
+--- a/lib/std/system.nim
++++ b/lib/std/system.nim
+@@ -751,3 +751,19 @@ template uncheckedBorrow*(x: untyped): untyped =
+   addr(x)[]
+ 
+ include "system/dollars"
++
++when defined(wasm32):
++  # 32-bit `int` meets the compiler's int64 arithmetic: bridge the mixed forms
++  # that a 64-bit host never sees because there `int` and `int64` coincide.
++  func contains*(s: Slice[int]; x: int64): bool {.inline.} =
++    x >= int64(s.a) and x <= int64(s.b)
++  iterator `..<`*(a: int; b: int64): int64 =
++    var i = int64(a)
++    while i < b:
++      yield i
++      inc i
++  iterator `..`*(a: int; b: int64): int64 =
++    var i = int64(a)
++    while i <= b:
++      yield i
++      inc i
+diff --git a/lib/std/system/osalloc.nim b/lib/std/system/osalloc.nim
+index 83e8c996..7aac8c2d 100644
+--- a/lib/std/system/osalloc.nim
++++ b/lib/std/system/osalloc.nim
+@@ -105,7 +105,7 @@ elif defined(emscripten) and not defined(StandaloneHeapSize):
+ elif defined(genode) and not defined(StandaloneHeapSize):
+   include genode/alloc # osAllocPages, osTryAllocPages, osDeallocPages
+ 
+-elif defined(posix) and not defined(StandaloneHeapSize):
++elif defined(posix) and not defined(StandaloneHeapSize) and not (defined(wasm32) and defined(standalone)):
+   const
+     PROT_READ  = 1             # page can be read
+     PROT_WRITE = 2             # page can be written
+diff --git a/src/lengc/shoggoth/memidioms.nim b/src/lengc/shoggoth/memidioms.nim
+index 8c9aa4ba..11fed45e 100644
+--- a/src/lengc/shoggoth/memidioms.nim
++++ b/src/lengc/shoggoth/memidioms.nim
+@@ -268,7 +268,7 @@ proc maxOfType(m: ptr MainModule; t: Cursor; v: var int64; depth = 0): bool =
+     let bits = b.childCursor
+     if bits.kind == IntLit:
+       let n = intVal(bits)
+-      if b.typeKind == IT and n in 8 .. 64:
++      if b.typeKind == IT and n >= 8 and n <= 64:
+         v = if n == 64: high(int64) else: (1'i64 shl (n - 1)) - 1
+         result = true
+       elif n in 8 .. 63:
+diff --git a/src/lib/nimversion.nim b/src/lib/nimversion.nim
+index a11045d4..56110fa8 100644
+--- a/src/lib/nimversion.nim
++++ b/src/lib/nimversion.nim
+@@ -40,7 +40,7 @@ proc firstField(s: string): string =
+     result.add s[i]
+     inc i
+ 
+-const Version* = firstField(VersionFile)
++const Version* = when defined(wasm32): "0.6.5" else: firstField(VersionFile)
+   ## `firstField` carries no `semantics` pragma, so `expreval` cannot fold it
+   ## natively the way it folds `slurp` itself and falls back to `executeExpr`'s
+   ## nested sub-compile of this module. That sub-compile is content-addressed
+diff --git a/src/nimony/expreval.nim b/src/nimony/expreval.nim
+index 0297f9fe..4011b1ad 100644
+--- a/src/nimony/expreval.nim
++++ b/src/nimony/expreval.nim
+@@ -2064,7 +2064,7 @@ proc evalBitSetImpl(n, typ: Cursor; bits: int): seq[uint8] =
+   let s = asSigned(size, err)
+   if err:
+     return @[]
+-  result = newSeq[uint8](s)
++  result = newSeq[uint8](int(s))
+   # In a set of a signed integer type a negative element occupies the bit of
+   # its unsigned bit pattern, as with the run-time constructor's cast (-1'i8 is
+   # bit 255), and `bitSetToTokens` reads it back. Elsewhere it stays unevaluated.
+@@ -2072,7 +2072,7 @@ proc evalBitSetImpl(n, typ: Cursor; bits: int): seq[uint8] =
+   template incl(x: int64) =
+     if x >= 0 or wraps:
+       let i = if x < 0: x + s * 8 else: x
+-      result[i shr 3] = result[i shr 3] or (1'u8 shl (i and 7))
++      result[int(i shr 3)] = result[int(i shr 3)] or (1'u8 shl (i and 7))
+     else:
+       err = true
+   var n = n
+diff --git a/src/nimony/semos.nim b/src/nimony/semos.nim
+index 5465fe87..5864751e 100644
+--- a/src/nimony/semos.nim
++++ b/src/nimony/semos.nim
+@@ -213,6 +213,7 @@ func nativeHostArgs*(): string =
+   ## backend, so build them with the native backend where it is available.
+   ## Arkham has no Android target; Termux is a Linux userland, and its static
+   ## syscall binary is what the host runs.
++  result = ""
+   when HostNativeBackend:
+     result = " --native"
+     when defined(android):
