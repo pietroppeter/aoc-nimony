@@ -1,0 +1,6 @@
+a 5
+b 2
+r 2
+c 1
+d 1
+c is still a table: c['r'] = 2
