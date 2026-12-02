@@ -17,7 +17,7 @@ proc setTextRaw(id, s: cstring) {.importjs: "H.text(#, #)".}
 proc setValueRaw(id, s: cstring) {.importjs: "H.value(#, #)".}
 proc getValue(id: cstring): string {.importjs: "H.getValue(#)".}
 proc showTabRaw(name: cstring) {.importjs: "H.tab(#)".}
-proc runRaw(code, input, mode: cstring) {.importjs: "H.run(#, #, #)".}
+proc runRaw(code, ids, mode: cstring) {.importjs: "H.run(#, #, #)".}
 proc gotoLine(line, col: int) {.importjs: "H.gotoLine(#, #)".}
 proc stdList(): string {.importjs: "H.stdList()".}
 proc stdSrc(path: cstring): string {.importjs: "H.stdSrc(#)".}
@@ -179,6 +179,13 @@ type
     code: string
     notes: seq[Note]
   Mode = enum mTest, mInput
+  Case = object
+    ## one run of the compiled program: an example, or the puzzle input
+    name, input: string      # input: the id of the textarea it reads
+    exp1, exp2: string       # the ids of its expected answers
+    output, err: string
+    exitCode, runMs: int
+    done: bool
   App = object
     year, day: int
     tab: string
@@ -186,11 +193,12 @@ type
     loadText: string
     running: bool
     mode: Mode
-    output: string
     compileText: string
     compileOk: bool
-    compileMs, runMs, exitCode: int
-    runErr: string
+    compileMs: int
+    cases: seq[Case]
+    cur: int                       # the case now running
+    examples: int                  # how many examples this day has
     stdPath: string
     stdIndex: seq[(string, Sym)]   # module path, symbol
     viewing: bool                  # showing a shared link instead of the editor
@@ -199,8 +207,8 @@ type
     noteLine: int                  # the line whose note composer is open, or 0
 
 var st = App(year: 2026, day: 1, tab: "code", loaded: false, loadText: "Loading Nimony…",
-              running: false, mode: mTest, output: "", compileText: "", compileOk: true,
-              compileMs: 0, runMs: 0, exitCode: 0, runErr: "", stdPath: "",
+              running: false, mode: mTest, compileText: "", compileOk: true,
+              compileMs: 0, cases: @[], cur: 0, examples: 1, stdPath: "",
               stdIndex: @[], viewing: false,
               view: Shared(by: "", year: 0, day: 0, code: "", notes: @[]), linkNotes: 0, noteLine: 0)
 
@@ -241,12 +249,45 @@ proc renderHeader() =
 proc renderHighlight() =
   setHtml("hl", highlight(getValue("editor")))
 
+# Example i keeps the ids (and storage keys) of the single example of before for i = 1:
+# in-example, exp1, exp2; then in-example-2, exp1-2, exp2-2 and so on.
+proc exId(base: string; i: int): string = (if i == 1: base else: base & "-" & $i)
+proc exKey(field: string; i: int): string = key(if i == 1: field else: field & "." & $i)
+
+proc renderExamples(vals: seq[(string, string, string)]) =
+  ## the example cards, filled with `vals` (input, expected 1, expected 2)
+  var h = ""
+  let n = vals.len
+  for i in 1 .. n:
+    let (inp, e1, e2) = vals[i - 1]
+    h.add "<div class=\"card\"><h2>Example" & (if n > 1: " " & $i else: "") & " <small id=\"" & exId("st-example", i) &
+      "\">empty</small></h2>"
+    if i == 1:
+      h.add "<p class=\"hint\">Paste the puzzle's example. <b>Test</b> runs your code with it as <code>input.txt</code>" &
+        (if n > 1: ", then with each other example." else: ".") & "</p>"
+    h.add "<textarea id=\"" & exId("in-example", i) & "\" spellcheck=\"false\" wrap=\"off\" data-save aria-label=\"Example " &
+      $i & " input\">" & esc(inp) & "</textarea>" &
+      "<div class=\"exp\"><label>Expected part 1<input id=\"" & exId("exp1", i) & "\" data-save inputmode=\"numeric\" autocomplete=\"off\" value=\"" &
+      esc(e1) & "\"></label><label>Expected part 2<input id=\"" & exId("exp2", i) & "\" data-save inputmode=\"numeric\" autocomplete=\"off\" value=\"" &
+      esc(e2) & "\"></label></div>"
+    if n > 1: h.add "<p class=\"exrow\"><button class=\"inline\" data-act=\"delexample " & $i & "\">Remove example " & $i & "</button></p>"
+    h.add "</div>"
+  h.add "<p class=\"exrow\"><button class=\"inline\" data-act=\"addexample\">+ Add another example</button></p>"
+  setHtml("examples", h)
+
+proc exampleValues(): seq[(string, string, string)] =
+  result = @[]
+  for i in 1 .. st.examples:
+    result.add (getValue(toJs(exId("in-example", i))), getValue(toJs(exId("exp1", i))), getValue(toJs(exId("exp2", i))))
+
 proc loadDay() =
   setValue("editor", code())
-  setValue("in-example", hGet(toJs(key("example"))))
+  st.examples = max(1, toInt(hGet(toJs(key("examples"))), 1))
+  var vals: seq[(string, string, string)] = @[]
+  for i in 1 .. st.examples:
+    vals.add (hGet(toJs(exKey("example", i))), hGet(toJs(exKey("exp1", i))), hGet(toJs(exKey("exp2", i))))
+  renderExamples(vals)
   setValue("in-input", hGet(toJs(key("input"))))
-  setValue("exp1", hGet(toJs(key("exp1"))))
-  setValue("exp2", hGet(toJs(key("exp2"))))
   setValue("ans1", hGet(toJs(key("ans1"))))
   setValue("ans2", hGet(toJs(key("ans2"))))
   renderHeader()
@@ -255,9 +296,13 @@ proc loadDay() =
 
 proc saveAll() =
   hSet(key("code"), getValue("editor"))
-  hSet(key("example"), getValue("in-example"))
   hSet(key("input"), getValue("in-input"))
-  for f in ["exp1", "exp2", "ans1", "ans2"]:
+  hSet(key("examples"), $st.examples)
+  for i in 1 .. st.examples:
+    hSet(exKey("example", i), getValue(toJs(exId("in-example", i))))
+    hSet(exKey("exp1", i), getValue(toJs(exId("exp1", i))))
+    hSet(exKey("exp2", i), getValue(toJs(exId("exp2", i))))
+  for f in ["ans1", "ans2"]:
     hSet(key(f), getValue(toJs(f)))
 
 proc inputStats(id, statId: string) =
@@ -269,6 +314,10 @@ proc inputStats(id, statId: string) =
       if c == '\n': inc lines
     if s[s.len - 1] == '\n': dec lines
     setText(statId, $lines & " lines · " & $s.len & " chars")
+
+proc allStats() =
+  for i in 1 .. st.examples: inputStats(exId("in-example", i), exId("st-example", i))
+  inputStats("in-input", "st-input")
 
 proc parsedAnswers(output: string): seq[(int, string)] =
   ## the `Part N: value` lines of the program's output
@@ -300,44 +349,68 @@ proc errorsHtml(text: string): string =
       result.add "<li class=\"raw\">" & esc(line) & "</li>"
   result = "<ul class=\"errors\">" & result & "</ul>"
 
+proc answersHtml(c: Case; verdicts: var (int, int)): string =
+  ## the answer cards of one run, each checked against its expected value
+  result = ""
+  let answers = parsedAnswers(c.output)
+  if answers.len == 0: return
+  result.add "<div class=\"answers\">"
+  for (n, v) in answers:
+    let expId = if n == 1: c.exp1 elif n == 2: c.exp2 else: ""
+    let expected = if expId.len > 0: getValue(toJs(expId)).strip else: ""
+    var verdict = ""
+    var cls = "ans"
+    if expected.len > 0:
+      if expected == v:
+        verdict = "<span class=\"tick\">✓ matches</span>"
+        cls = "ans good"
+        inc verdicts[0]
+      else:
+        verdict = "<span class=\"cross\">✗ expected " & esc(expected) & "</span>"
+        cls = "ans wrong"
+        inc verdicts[1]
+    result.add "<div class=\"" & cls & "\"><span class=\"part\">Part " & $n & "</span><b>" & esc(v) &
+      "</b>" & verdict & "<button class=\"copy\" data-copy=\"" & esc(v) & "\">Copy</button></div>"
+  result.add "</div>"
+
 proc renderOutput() =
   var h = ""
-  let modeName = if st.mode == mTest: "example" else: "puzzle input"
-  if st.running:
-    h.add "<p class=\"status run\">Running on the " & modeName & "…</p>"
-  elif not st.compileOk:
+  let many = st.cases.len > 1
+  let modeName = if st.mode == mInput: "the puzzle input" elif many: $st.cases.len & " examples" else: "the example"
+  if not st.compileOk:
     h.add "<p class=\"status bad\">Did not compile <small>" & $st.compileMs & " ms</small></p>"
     h.add errorsHtml(st.compileText)
-  elif st.compileMs > 0:
-    let ok = st.exitCode == 0
+  elif st.running:
+    h.add "<p class=\"status run\">Running on " &
+      (if many and st.compileMs > 0: "example " & $(st.cur + 1) & " of " & $st.cases.len else: modeName) & "…</p>"
+  elif st.compileMs > 0 and st.cases.len > 0:
+    var runMs = 0
+    var failed = -1
+    for k in 0 ..< st.cases.len:
+      runMs += st.cases[k].runMs
+      if failed < 0 and st.cases[k].done and st.cases[k].exitCode != 0: failed = k
+    let ok = failed < 0
     h.add "<p class=\"status " & (if ok: "ok" else: "bad") & "\">" &
-      (if ok: "Ran on the " & modeName else: "Stopped with exit code " & $st.exitCode) &
-      " <small>compile " & $st.compileMs & " ms · run " & $st.runMs & " ms</small></p>"
-  if not st.running and st.compileOk and st.compileMs > 0:
-    let answers = parsedAnswers(st.output)
-    if answers.len > 0:
-      h.add "<div class=\"answers\">"
-      for (n, v) in answers:
-        let expId = (if st.mode == mTest: "exp" else: "ans") & $n
-        let expected = getValue(toJs(expId)).strip
-        var verdict = ""
-        var cls = "ans"
-        if expected.len > 0:
-          if expected == v:
-            verdict = "<span class=\"tick\">✓ matches</span>"
-            cls = "ans good"
-          else:
-            verdict = "<span class=\"cross\">✗ expected " & esc(expected) & "</span>"
-            cls = "ans wrong"
-        h.add "<div class=\"" & cls & "\"><span class=\"part\">Part " & $n & "</span><b>" & esc(v) &
-          "</b>" & verdict & "<button class=\"copy\" data-copy=\"" & esc(v) & "\">Copy</button></div>"
-      h.add "</div>"
-  if st.output.len > 0:
-    h.add "<h3 class=\"sub\">Output</h3><pre class=\"stdout\">" & esc(st.output) & "</pre>"
-  if st.runErr.len > 0:
-    h.add "<h3 class=\"sub\">Runtime</h3>" & errorsHtml(st.runErr)
+      (if ok: "Ran on " & modeName
+       else: (if many: st.cases[failed].name & " stopped" else: "Stopped") & " with exit code " & $st.cases[failed].exitCode) &
+      " <small>compile " & $st.compileMs & " ms · run " & $runMs & " ms</small></p>"
+  if st.compileOk:
+    for k in 0 ..< st.cases.len:
+      let c = st.cases[k]
+      if not c.done and c.output.len == 0 and c.err.len == 0: continue
+      var verdicts = (0, 0)
+      let body = answersHtml(c, verdicts)
+      if many:
+        let mark = if verdicts[1] > 0: " <span class=\"cross\">✗</span>" elif verdicts[0] > 0: " <span class=\"tick\">✓</span>" else: ""
+        h.add "<h3 class=\"case\">" & esc(c.name) & mark & "</h3>"
+      h.add body
+      if c.output.len > 0:
+        h.add "<details class=\"out\"" & (if many and body.len > 0: "" else: " open") &
+          "><summary>Output</summary><pre class=\"stdout\">" & esc(c.output) & "</pre></details>"
+      if c.err.len > 0:
+        h.add "<h3 class=\"sub\">Runtime</h3>" & errorsHtml(c.err)
   if h.len == 0:
-    h = "<p class=\"empty\">Tap <b>Test</b> to run your code on the example, <b>Input</b> for your puzzle input.</p>"
+    h = "<p class=\"empty\">Tap <b>Test</b> to run your code on the examples, <b>Input</b> for your puzzle input.</p>"
   setHtml("output", h)
 
 # ---- the std browser ---------------------------------------------------------------
@@ -568,7 +641,7 @@ proc renderSearch(q: string) =
 const aocGuide = """# Nimony for Advent of Code
 
 ## Running
-Tap **Test** to run on the example you pasted in **Input**, **Input** to run on your puzzle input. Your program reads the chosen text as `input.txt`. Put the example's answers in the expected boxes and the output view checks them for you.
+Tap **Test** to run on the examples you pasted in **Input**, **Input** to run on your puzzle input. Your program reads the chosen text as `input.txt`. Put each example's answers in its expected boxes and the output view checks them for you. When a puzzle gives several examples, **+ Add another example**: Test compiles once and runs every example in turn.
 
 ## The aoc module
 `import std/aoc` gives `input()`, `lines()`, `blocks()` (split on blank lines), `grid()`, `ints(s)` and `ints64(s)` (every integer in a string), `answer(part, value)` and `run(solve)`, which reports an error instead of dying silently.
@@ -858,30 +931,40 @@ proc fork() =
 
 # ---- running ------------------------------------------------------------------------------
 
+proc resetRun() =
+  st.cases = @[]
+  st.cur = 0
+  st.compileMs = 0
+  st.compileOk = true
+  st.compileText = ""
+
 proc startRun(mode: Mode) =
   if not st.loaded or st.running: return
   saveAll()
-  let input = if mode == mTest: getValue("in-example") else: getValue("in-input")
-  if input.len == 0:
-    st.mode = mode
-    st.output = ""
-    st.compileMs = 0
-    st.compileOk = true
-    st.runErr = ""
+  resetRun()
+  st.mode = mode
+  if mode == mInput:
+    if getValue("in-input").len > 0:
+      st.cases.add Case(name: "Puzzle input", input: "in-input", exp1: "ans1", exp2: "ans2", output: "", err: "")
+  else:
+    for i in 1 .. st.examples:
+      if getValue(toJs(exId("in-example", i))).len > 0:
+        st.cases.add Case(name: "Example " & $i, input: exId("in-example", i), exp1: exId("exp1", i),
+                          exp2: exId("exp2", i), output: "", err: "")
+  if st.cases.len == 0:
     setHtml("output", "<p class=\"status bad\">No " & (if mode == mTest: "example" else: "puzzle input") &
       " yet.</p><p class=\"empty\">Paste it in the <button class=\"inline\" data-act=\"tab input\">Input</button> tab first.</p>")
     showTab("out")
     return
-  st.mode = mode
   st.running = true
-  st.output = ""
-  st.runErr = ""
-  st.compileText = ""
-  st.compileOk = true
   renderOutput()
   showTab("out")
+  var ids = ""
+  for c in st.cases:
+    if ids.len > 0: ids.add ' '
+    ids.add c.input
   let src = if st.viewing: st.view.code else: getValue("editor")
-  runRaw(toJs(src), toJs(input), if mode == mTest: cstring"test" else: cstring"input")
+  runRaw(toJs(src), toJs(ids), if mode == mTest: cstring"test" else: cstring"input")
 
 # ---- the one entry point: H.arg holds the event ----------------------------------------------
 
@@ -899,21 +982,16 @@ proc act() {.exportc: "act".} =
     loadDay()
     renderOutput()
     renderStdHome()
-    inputStats("in-example", "st-example")
-    inputStats("in-input", "st-input")
+    allStats()
   of "day":
     if st.viewing: leaveView()
     saveAll()
     let d = toInt(a.word(1))
     st.day = max(1, min(25, st.day + d))
     loadDay()
-    st.output = ""
-    st.compileMs = 0
-    st.compileOk = true
-    st.runErr = ""
+    resetRun()
     renderOutput()
-    inputStats("in-example", "st-example")
-    inputStats("in-input", "st-input")
+    allStats()
   of "year":
     if st.viewing: leaveView()
     saveAll()
@@ -922,8 +1000,7 @@ proc act() {.exportc: "act".} =
   of "hl": renderHighlight()
   of "save":
     saveAll()
-    inputStats("in-example", "st-example")
-    inputStats("in-input", "st-input")
+    allStats()
   of "test": startRun(mTest)
   of "input": startRun(mInput)
   of "loading": setText("load-state", a.restAfterWords(1))
@@ -939,20 +1016,49 @@ proc act() {.exportc: "act".} =
     st.running = false
     st.compileText = a.restAfterWords(3)
     renderOutput()
+  of "case":
+    st.cur = max(0, min(st.cases.len - 1, toInt(a.word(1))))
+    renderOutput()
   of "out":
-    st.output.add a.restAfterWords(1)
+    if st.cur < st.cases.len: st.cases[st.cur].output.add a.restAfterWords(1)
     renderOutput()
   of "done":
+    if st.cur < st.cases.len:
+      st.cases[st.cur].done = true
+      st.cases[st.cur].exitCode = toInt(a.word(1))
+      st.cases[st.cur].runMs = toInt(a.word(2))
+      st.cases[st.cur].err = a.restAfterWords(3)
+    renderOutput()
+  of "finished":
     st.running = false
-    st.exitCode = toInt(a.word(1))
-    st.runMs = toInt(a.word(2))
-    st.runErr = a.restAfterWords(3)
     renderOutput()
   of "stopped":
     st.running = false
-    st.exitCode = -1
-    st.runErr = "Stopped."
+    if st.cur < st.cases.len:
+      st.cases[st.cur].done = true
+      st.cases[st.cur].exitCode = -1
+      st.cases[st.cur].err = "Stopped."
     renderOutput()
+  of "addexample":
+    var vals = exampleValues()
+    vals.add ("", "", "")
+    st.examples = vals.len
+    renderExamples(vals)
+    saveAll()
+    allStats()
+  of "delexample":
+    let i = toInt(a.word(1))
+    var vals = exampleValues()
+    if i >= 1 and i <= vals.len and vals.len > 1:
+      vals.delete i - 1
+      # the last slot is now unused: clear it so it does not come back
+      hSet(exKey("example", vals.len + 1), "")
+      hSet(exKey("exp1", vals.len + 1), "")
+      hSet(exKey("exp2", vals.len + 1), "")
+      st.examples = vals.len
+      renderExamples(vals)
+      saveAll()
+      allStats()
   of "goto":
     showTab("code")
     gotoLine(toInt(a.word(1)), toInt(a.word(2)))

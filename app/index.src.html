@@ -148,6 +148,12 @@ main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10
 .flow b{font-family:var(--mono);color:var(--accent)}
 .flow span{font-size:14px;color:var(--muted)}
 .flow div.out{border-color:var(--gold)}
+/* examples and their results */
+.exrow{margin:8px 0 0}
+#examples + .card{margin-top:10px}
+h3.case{font-size:16px;margin:18px 2px 4px;display:flex;gap:8px;align-items:baseline}
+h3.case .tick{color:var(--good)}h3.case .cross{color:var(--bad)}
+details.out summary{font-size:13px;color:var(--muted);font-weight:700;margin:8px 2px 4px;cursor:pointer;min-height:32px}
 /* sharing */
 .edtools .share{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .shared-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 8px}
@@ -206,12 +212,7 @@ p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
 <div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-body" role="dialog" aria-modal="true"></div></div>
 
 <section class="panel" id="tab-input" hidden>
-  <div class="card">
-    <h2>Example <small id="st-example">empty</small></h2>
-    <p class="hint">Paste the puzzle's example. <b>Test</b> runs your code with it as <code>input.txt</code>.</p>
-    <textarea id="in-example" spellcheck="false" wrap="off" data-save aria-label="Example input"></textarea>
-    <div class="exp"><label>Expected part 1<input id="exp1" data-save inputmode="numeric" autocomplete="off"></label><label>Expected part 2<input id="exp2" data-save inputmode="numeric" autocomplete="off"></label></div>
-  </div>
+  <div id="examples"></div>
   <div class="card">
     <h2>Puzzle input <small id="st-input">empty</small></h2>
     <p class="hint">Your personal input from adventofcode.com. <b>Input</b> runs with it. It stays in this browser.</p>
@@ -292,22 +293,29 @@ const H = window.H = {
     const lh = parseFloat(getComputedStyle(ed).lineHeight) || 23;
     ed.scrollTop = Math.max(0, (line - 4) * lh);
   },
-  run(code, input, mode) {
+  // compile once, then run the program on each input in turn (`ids`: the textareas, space separated)
+  run(code, ids, mode) {
     const id = ++runId; setRunning(true);
+    const inputs = ids.split(" ").map((i) => H.getValue(i));
+    const finish = () => { setRunning(false); act("finished"); };
     compiler.onmessage = (e) => {
       const m = e.data; if (m.id !== id) return;
       if (m.type === "compileError") { act("compileError " + m.ms + " " + (m.tool || "driver") + " " + m.text); setRunning(false); return; }
-      if (m.type === "compiled") {
-        act("compiled " + m.ms);
+      if (m.type !== "compiled") return;
+      act("compiled " + m.ms);
+      const next = (k) => {
+        if (k >= inputs.length || id !== runId) { if (id === runId) finish(); return; }
+        act("case " + k);
         runner = new Worker("worker.js", { type: "module" });
         runner.onmessage = (r) => {
           const x = r.data;
           if (x.type === "out") act("out " + x.text);
-          else if (x.type === "done") { act("done " + x.code + " " + x.ms + " " + (x.stderr || "")); runner.terminate(); runner = null; setRunning(false); }
+          else if (x.type === "done") { act("done " + x.code + " " + x.ms + " " + (x.stderr || "")); runner.terminate(); runner = null; next(k + 1); }
         };
-        runner.onerror = (err) => { act("done -1 0 " + (err.message || "worker error")); setRunning(false); };
-        runner.postMessage({ type: "run", id, wasm: m.wasm, files: { "input.txt": input, "example.txt": H.getValue("in-example"), "puzzle.txt": H.getValue("in-input") } }, []);
-      }
+        runner.onerror = (err) => { act("done -1 0 " + (err.message || "worker error")); runner = null; next(k + 1); };
+        runner.postMessage({ type: "run", id, wasm: m.wasm, files: { "input.txt": inputs[k], "example.txt": H.getValue("in-example"), "puzzle.txt": H.getValue("in-input") } }, []);
+      };
+      next(0);
     };
     compiler.postMessage({ type: "compile", id, code });
   },
@@ -430,7 +438,8 @@ document.addEventListener("click", (ev) => {
   if (b.tagName === "A") ev.preventDefault();
   act(b.dataset.act);
 });
-for (const e of document.querySelectorAll("[data-save]")) e.addEventListener("input", queueSave);
+// inputs to keep: the example cards are re-rendered, so listen on the document
+document.addEventListener("input", (ev) => { if (ev.target.matches && ev.target.matches("[data-save]")) queueSave(); });
 let searchTimer = null;
 $("std-search").addEventListener("input", (ev) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => act("search " + ev.target.value), 250); });
 // the std sources, for the browser (the worker loads its own copy)
