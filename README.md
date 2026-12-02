@@ -22,6 +22,8 @@ License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claud
 | `tools/` | all Nimony or shell: `build.nim` (page), `wb.sh` (tool to wasm), `assets.sh` (std cache and packs, with `pack.nim` and `stdindex.nim`), `prelude.nim` (the std modules to precompile) |
 | `dist/` | the built page, committed; `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to main |
 | `examples/` | solutions used as tests |
+| `blog/` | the devlog: dated nimib posts built into `dist/blog/` ([blog/README.md](blog/README.md)), live at https://pietroppeter.github.io/aoc-nimony/blog/ |
+| `tools/snippets.mjs` | runs the devlog's Nimony samples with the app itself (headless Chromium) and saves their output |
 
 ## Build
 

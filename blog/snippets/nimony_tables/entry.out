@@ -1,0 +1,5 @@
+compile error
+main.nim(4, 8) Error: undeclared identifier: CountEntry
+main.nim(4, 28) Error: type mismatch: got: tuple[key: char, val: int32] but wanted: CountEntry
+main.nim(5, 1) Trace: instantiation from here
+main.nim(5, 7) Error: undeclared field: 'key' for type CountEntry

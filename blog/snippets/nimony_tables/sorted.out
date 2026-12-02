@@ -1,0 +1,9 @@
+a 5
+b 2
+r 2
+c 1
+d 1
+getOrDefault('a') = 0
+smallest: c, largest: a
+c == fresh: true
+fresh == c: false
