@@ -148,6 +148,25 @@ main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10
 .flow b{font-family:var(--mono);color:var(--accent)}
 .flow span{font-size:14px;color:var(--muted)}
 .flow div.out{border-color:var(--gold)}
+/* the puzzle text */
+.runs button.pz{padding:0 10px;font-weight:400}
+.puzzle{position:sticky;top:calc(60px + var(--top));z-index:15;background:var(--paper);border-bottom:2px solid var(--gold);max-height:52dvh;overflow:auto;
+  padding:8px max(14px,env(safe-area-inset-left)) 12px;box-shadow:0 6px 12px rgba(0,0,0,.12);overscroll-behavior:contain}
+.puzzle .ptop{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.puzzle .ptop span{color:var(--good)}
+.aoc{font-size:16px;line-height:1.55;max-width:70ch;overflow-wrap:anywhere}
+.aoc h2{font-size:18px;margin:14px 0 6px;line-height:1.25}
+.aoc p{margin:8px 0}
+.aoc ul{padding-left:20px;margin:6px 0}.aoc li{margin:3px 0}
+.aoc code{font:13.5px var(--mono);background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:0 3px}
+.aoc pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto;margin:8px 0 2px;font:13px/1.45 var(--mono)}
+.aoc pre code{background:none;border:0;padding:0;font:inherit;overflow-wrap:normal}
+.aoc em{font-style:normal;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--gold) 28%,transparent);border-radius:3px;padding:0 1px}
+.aoc code em{background:color-mix(in srgb,var(--gold) 40%,transparent)}
+.aoc em.star{color:var(--gold);background:none}
+.aoc .useex{display:block;margin:0 0 10px auto;border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:34px;padding:0 10px;font-size:13px}
+.aoc-setup ol{padding-left:20px}.aoc-setup li{margin:6px 0}
+.aoc-setup .bm{font-weight:700;border:1px dashed var(--gold);border-radius:8px;padding:2px 8px;text-decoration:none}
 /* examples and their results */
 .exrow{margin:8px 0 0}
 #examples + .card{margin-top:10px}
@@ -192,11 +211,13 @@ p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
     <button data-act="day 1" aria-label="Next day">›</button>
   </div>
   <div class="runs" id="runs">
+    <button data-act="puzzle" id="btn-puzzle" class="pz">Puzzle</button>
     <button data-act="test" id="btn-test" disabled>Test</button>
     <button data-act="input" class="go" id="btn-input" disabled>Input</button>
   </div>
   <div class="runs" id="stop" hidden><button class="stop" data-stop>Stop</button></div>
 </header>
+<section class="puzzle" id="puzzle" hidden><div id="puzzle-body"></div></section>
 <div class="load"><span id="load-state">Loading the Nimony toolchain…</span><span class="meter"><i id="meter"></i></span></div>
 
 <section class="panel" id="tab-code">
@@ -206,7 +227,7 @@ p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
     <div class="gut"><div id="gut">1</div></div>
     <div class="layer"><pre id="hl" aria-hidden="true"></pre><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
   </div>
-  <div class="edtools"><span id="aoc-link"></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  <div class="edtools"><span></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
   </div>
 </section>
 <div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-body" role="dialog" aria-modal="true"></div></div>
@@ -273,6 +294,14 @@ const H = window.H = {
     for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === name);
     window.scrollTo(0, 0); H.set("aoc-nimony/tab", name);
   },
+  pending: { html: "", input: "" },
+  preText(k) { const e = document.querySelectorAll("#puzzle-body .aoc pre")[k]; return e ? e.textContent : ""; },
+  decoratePuzzle() {
+    document.querySelectorAll("#puzzle-body .aoc pre").forEach((pre, k) => {
+      const b = document.createElement("button"); b.className = "useex"; b.dataset.act = "useexample " + k; b.textContent = "Use as example";
+      pre.after(b);
+    });
+  },
   show(id, on) { const e = $(id); if (e) e.hidden = !on; },
   // share links: the payload text, deflated, base64url, after #s=
   share(text) {
@@ -334,7 +363,41 @@ async function unpackShare(s) {
   const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
 }
+// the puzzle text from adventofcode.com: only plain text markup survives, links point back to AoC
+function sanitizeAoc(html) {
+  const keep = new Set(["ARTICLE", "H2", "P", "EM", "CODE", "PRE", "UL", "OL", "LI", "A", "SPAN", "BR", "HR", "B", "I", "STRONG"]);
+  const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+  const walk = (el) => {
+    for (const c of [...el.children]) {
+      if (!keep.has(c.tagName)) {
+        if (["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "FORM", "INPUT", "BUTTON", "SVG", "IMG", "TEMPLATE"].includes(c.tagName)) { c.remove(); continue; }
+        walk(c); c.replaceWith(...c.childNodes); continue;
+      }
+      for (const a of [...c.attributes]) {
+        const ok = (c.tagName === "A" && a.name === "href") || (a.name === "title") || (c.tagName === "EM" && a.name === "class" && a.value === "star");
+        if (!ok) c.removeAttribute(a.name);
+      }
+      if (c.tagName === "A") {
+        let u; try { u = new URL(c.getAttribute("href") || "", "https://adventofcode.com/"); } catch (e) { u = null; }
+        if (!u || !/^https?:$/.test(u.protocol)) c.removeAttribute("href"); else { c.href = u.href; c.target = "_blank"; c.rel = "noopener"; }
+      }
+      walk(c);
+    }
+  };
+  const root = doc.body.firstChild; walk(root);
+  for (const a of root.querySelectorAll("article")) a.replaceWith(...a.childNodes);
+  return root.innerHTML;
+}
 function openHash() {
+  const p = location.hash.match(/^#aoc=([A-Za-z0-9_-]+)/);
+  if (p) {
+    unpackShare(p[1]).then((t) => {
+      const o = JSON.parse(t);
+      H.pending = { html: sanitizeAoc(String(o.html || "")), input: String(o.input || "") };
+      H.clearHash(); act("aoc " + (o.y | 0) + " " + (o.d | 0));
+    }, () => act("badlink The puzzle import was cut short; try the bookmark again."));
+    return;
+  }
   const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/); if (!m) return;
   unpackShare(m[1]).then((t) => act("view " + t), () => act("badlink It may have been cut when copied."));
 }

@@ -25,6 +25,10 @@ proc scrollToId(id: cstring) {.importjs: "H.scrollTo(#)".}
 proc shareRaw(text: cstring) {.importjs: "H.share(#)".}
 proc showRaw(id: cstring; on: bool) {.importjs: "H.show(#, #)".}
 proc clearHash() {.importjs: "H.clearHash()".}
+proc pendingHtml(): string {.importjs: "H.pending.html".}
+proc pendingInput(): string {.importjs: "H.pending.input".}
+proc preText(k: int): string {.importjs: "H.preText(#)".}
+proc decoratePuzzle() {.importjs: "H.decoratePuzzle()".}
 proc nowYear(): int {.importjs: "new Date().getFullYear()".}
 proc nowDay(): int {.importjs: "((d) => d.getMonth() === 11 ? Math.min(d.getDate(), 25) : 1)(new Date())".}
 
@@ -205,12 +209,13 @@ type
     view: Shared
     linkNotes: int                 # how many of view.notes came with the link
     noteLine: int                  # the line whose note composer is open, or 0
+    puzzleOpen: bool               # the puzzle panel under the header
 
 var st = App(year: 2026, day: 1, tab: "code", loaded: false, loadText: "Loading Nimony…",
               running: false, mode: mTest, compileText: "", compileOk: true,
               compileMs: 0, cases: @[], cur: 0, examples: 1, stdPath: "",
               stdIndex: @[], viewing: false,
-              view: Shared(by: "", year: 0, day: 0, code: "", notes: @[]), linkNotes: 0, noteLine: 0)
+              view: Shared(by: "", year: 0, day: 0, code: "", notes: @[]), linkNotes: 0, noteLine: 0, puzzleOpen: false)
 
 proc key(field: string): string = "aoc-nimony/" & $st.year & "/" & $st.day & "/" & field
 
@@ -243,8 +248,6 @@ proc dayTitle(): string = "Day " & $st.day
 proc renderHeader() =
   setText("day-label", dayTitle())
   setText("year-label", $st.year)
-  setHtml("aoc-link", "<a href=\"https://adventofcode.com/" & $st.year & "/day/" & $st.day &
-    "\" target=\"_blank\" rel=\"noopener\">Puzzle text ↗</a>")
 
 proc renderHighlight() =
   setHtml("hl", highlight(getValue("editor")))
@@ -280,6 +283,7 @@ proc exampleValues(): seq[(string, string, string)] =
   for i in 1 .. st.examples:
     result.add (getValue(toJs(exId("in-example", i))), getValue(toJs(exId("exp1", i))), getValue(toJs(exId("exp2", i))))
 
+proc renderPuzzle()
 proc loadDay() =
   setValue("editor", code())
   st.examples = max(1, toInt(hGet(toJs(key("examples"))), 1))
@@ -292,6 +296,7 @@ proc loadDay() =
   setValue("ans2", hGet(toJs(key("ans2"))))
   renderHeader()
   renderHighlight()
+  renderPuzzle()
   hSet("aoc-nimony/last", $st.year & " " & $st.day)
 
 proc saveAll() =
@@ -318,6 +323,73 @@ proc inputStats(id, statId: string) =
 proc allStats() =
   for i in 1 .. st.examples: inputStats(exId("in-example", i), exId("st-example", i))
   inputStats("in-input", "st-input")
+
+
+# ---- the puzzle text: imported from adventofcode.com by a bookmark ----------------------------
+# The bookmark runs on the AoC page, takes its article(s) and, when logged in, your input, and
+# opens this app with them deflated into `#aoc=`; the host sanitises the HTML before we see it.
+
+const bookmarklet = """javascript:(async()=>{const m=location.pathname.match(/^\/(\d+)\/day\/(\d+)/);if(!m){alert('Open an Advent of Code puzzle page first');return}const html=[...document.querySelectorAll('article.day-desc')].map(e=>e.outerHTML).join('');let input='';try{const r=await fetch(m[0]+'/input');if(r.ok)input=await r.text()}catch(e){}const z=new Response(new Blob([new TextEncoder().encode(JSON.stringify({y:+m[1],d:+m[2],html,input}))]).stream().pipeThrough(new CompressionStream('deflate-raw')));const b=new Uint8Array(await z.arrayBuffer());let s='';for(const x of b)s+=String.fromCharCode(x);location.href='https://pietroppeter.github.io/aoc-nimony/#aoc='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')})()"""
+
+proc puzzleUrl(): string = "https://adventofcode.com/" & $st.year & "/day/" & $st.day
+
+proc renderPuzzle() =
+  show("puzzle", st.puzzleOpen)
+  setText("btn-puzzle", if st.puzzleOpen: "Hide" else: "Puzzle")
+  if not st.puzzleOpen: return
+  let html = hGet(toJs(key("puzzle")))
+  var h = "<div class=\"ptop\"><a href=\"" & puzzleUrl() & "\" target=\"_blank\" rel=\"noopener\">Day " & $st.day &
+    " on adventofcode.com ↗</a><span id=\"puzzle-msg\"></span></div>"
+  if html.len > 0:
+    h.add "<div class=\"aoc\">" & html & "</div>" &
+      "<p class=\"hint\">Solved part 1? Tap the import bookmark again on the AoC page to bring in part 2.</p>"
+  else:
+    h.add "<div class=\"aoc-setup\"><p><b>Bring the puzzle here, readable, with one tap.</b> A bookmark on the AoC page sends " &
+      "this app the puzzle text (part 2 too once you have solved part 1) and, if you are logged in, your puzzle input. " &
+      "Nothing goes anywhere else: it lands in this browser.</p><ol>" &
+      "<li><button class=\"inline\" data-copy=\"" & esc(bookmarklet) & "\">Copy the bookmark code</button></li>" &
+      "<li>In Safari, bookmark any page (Share › Add Bookmark), then edit that bookmark and paste the code as its address. Call it <i>To Nimony AoC</i>.</li>" &
+      "<li><a href=\"" & puzzleUrl() & "\" target=\"_blank\" rel=\"noopener\">Open Day " & $st.day & "</a>, open your bookmarks and tap it.</li></ol>" &
+      "<p class=\"hint\">On a computer, drag this to the bookmarks bar: <a class=\"bm\" href=\"" & esc(bookmarklet) & "\">To Nimony AoC</a></p></div>"
+  setHtml("puzzle-body", h)
+  if html.len > 0: decoratePuzzle()
+
+proc importPuzzle(year, day: int) =
+  st.year = year
+  st.day = day
+  let html = pendingHtml()
+  let input = pendingInput()
+  hSet(key("puzzle"), html)
+  var got = "the puzzle text"
+  if input.len > 0 and hGet(toJs(key("input"))).strip.len == 0:
+    hSet(key("input"), input)
+    got.add " and your puzzle input"
+  elif input.len > 0:
+    got.add " (your saved puzzle input was kept)"
+  st.puzzleOpen = true
+  loadDay()
+  setText("puzzle-msg", "Imported " & got & ".")
+
+proc useExample(k: int) =
+  ## the k-th example block of the puzzle text becomes an example (the first empty one, or a new one)
+  let text = preText(k)
+  if text.len == 0: return
+  var vals = exampleValues()
+  var slot = -1
+  for i in 0 ..< vals.len:
+    if vals[i][0].strip.len == 0:
+      slot = i
+      break
+  if slot < 0:
+    vals.add (text, "", "")
+    slot = vals.len - 1
+  else:
+    vals[slot][0] = text
+  st.examples = vals.len
+  renderExamples(vals)
+  saveAll()
+  allStats()
+  setText("puzzle-msg", "Example " & $(slot + 1) & " set: add its expected answers in Input.")
 
 proc parsedAnswers(output: string): seq[(int, string)] =
   ## the `Part N: value` lines of the program's output
@@ -655,6 +727,9 @@ Tap **Test** to run on the examples you pasted in **Input**, **Input** to run on
 - Generics need explicit instantiation more often: `initTable[string, int]()`.
 - A template that calls one of its `untyped` parameters, like `picker(t)`, needs `{.feature: "untyped".}` at the top of the file; without it you get "attempt to call routine".
 - `echo` and `debugEcho` cannot print a tuple yet: print its fields, `echo kv.key, " ", kv.val`.
+
+## The puzzle
+**Puzzle** (before Test) opens the day's text under the header, restyled to read on a phone. It gets there with a bookmark you tap on the adventofcode.com page: the panel explains how to set it up. It also brings your puzzle input (if empty here), and every example block gets **Use as example**.
 
 ## Sharing
 **Share** under the editor makes a link with your code and your name (set once, kept in this browser). Whoever opens it sees the code read only and can run it on their own input. **Fork to edit** copies it into their own day. Tapping a line number leaves a note or a question; **Send notes** makes a new link with the code and every note, to send back, or copies the discussion as Markdown.
@@ -1039,6 +1114,15 @@ proc act() {.exportc: "act".} =
       st.cases[st.cur].exitCode = -1
       st.cases[st.cur].err = "Stopped."
     renderOutput()
+  of "puzzle":
+    st.puzzleOpen = not st.puzzleOpen
+    renderPuzzle()
+  of "aoc":
+    if st.viewing: leaveView()
+    saveAll()
+    importPuzzle(toInt(a.word(1), st.year), max(1, min(25, toInt(a.word(2), st.day))))
+    allStats()
+  of "useexample": useExample(toInt(a.word(1)))
   of "addexample":
     var vals = exampleValues()
     vals.add ("", "", "")
