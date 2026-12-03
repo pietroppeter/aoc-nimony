@@ -29,7 +29,7 @@ proc pendingHtml(): string {.importjs: "H.pending.html".}
 proc pendingInput(): string {.importjs: "H.pending.input".}
 proc preText(k: int): string {.importjs: "H.preText(#)".}
 proc decoratePuzzle() {.importjs: "H.decoratePuzzle()".}
-proc puzzleExamplesRaw(html: cstring): string {.importjs: "H.puzzleExamples(#)".}
+proc pendingExamples(): string {.importjs: "H.pending.examples".}
 proc nowYear(): int {.importjs: "new Date().getFullYear()".}
 proc nowDay(): int {.importjs: "((d) => d.getMonth() === 11 ? Math.min(d.getDate(), 25) : 1)(new Date())".}
 
@@ -339,7 +339,9 @@ proc puzzleUrl(): string = "https://adventofcode.com/" & $st.year & "/day/" & $s
 proc pasteBox(): string =
   "<div class=\"aoc-paste\"><button class=\"pbtn\" data-act=\"pasteaoc\">Paste the copied page</button>" &
     "<textarea id=\"aoc-paste\" rows=\"2\" placeholder=\"…or touch and hold here and choose Paste\" " &
-    "aria-label=\"Paste the AoC page here\"></textarea></div>"
+    "aria-label=\"Paste the AoC page here\"></textarea>" &
+    "<p class=\"hint\">It also takes examples with their answers, one block each after a line " &
+    "<code>@@ example 11 31</code> (part 1, part 2; <code>-</code> if not known): they replace the examples in Input.</p></div>"
 
 proc renderPuzzle() =
   show("puzzle", st.puzzleOpen)
@@ -350,8 +352,6 @@ proc renderPuzzle() =
     " on adventofcode.com ↗</a><span id=\"puzzle-msg\"></span></div>"
   if html.len > 0:
     h.add "<div class=\"aoc\">" & html & "</div>" &
-      "<p class=\"hint\">Pasting fills the examples and their answers in <b>Input</b> (only empty fields). " &
-      "<button class=\"inline\" data-act=\"fillexamples\">Fill examples again</button></p>" &
       "<p class=\"hint\">Solved part 1? Copy the AoC page again (Select all, Copy) and paste it here to bring in part 2.</p>" &
       pasteBox()
   else:
@@ -372,41 +372,25 @@ proc renderPuzzle() =
   setHtml("puzzle-body", h)
   if html.len > 0: decoratePuzzle()
 
-proc fillExamples(): int =
-  ## the puzzle text's examples and answers go into the example cards: an empty field is filled,
-  ## a field you typed in is kept. Returns how many examples got something new.
-  let raw = puzzleExamplesRaw(toJs(hGet(toJs(key("puzzle")))))
+proc setExamples(): int =
+  ## the examples of a pasted `@@ example` block replace the ones in Input; returns how many
+  let raw = pendingExamples()
   result = 0
   if raw.len == 0: return
-  var vals = exampleValues()
-  var k = 0
+  var vals: seq[(string, string, string)] = @[]
   for rec in raw.split('\x1e'):
     let f = rec.split('\x1f')
-    if f.len != 3: continue
-    # the same example already in a card, else the k-th card, else a new one
-    var slot = -1
-    for i in 0 ..< vals.len:
-      if vals[i][0].strip == f[0].strip and f[0].strip.len > 0: slot = i
-    if slot < 0:
-      while k < vals.len and vals[k][0].strip.len > 0: inc k
-      if k >= vals.len: vals.add ("", "", "")
-      slot = k
-    var changed = false
-    if vals[slot][0].strip.len == 0 and f[0].strip.len > 0:
-      vals[slot][0] = f[0]
-      changed = true
-    if vals[slot][1].strip.len == 0 and f[1].len > 0:
-      vals[slot][1] = f[1]
-      changed = true
-    if vals[slot][2].strip.len == 0 and f[2].len > 0:
-      vals[slot][2] = f[2]
-      changed = true
-    if changed: inc result
-  if result > 0:
-    st.examples = vals.len
-    renderExamples(vals)
-    saveAll()
-    allStats()
+    if f.len == 3: vals.add (f[0], f[1], f[2])
+  if vals.len == 0: return
+  for i in vals.len + 1 .. st.examples:
+    hSet(exKey("example", i), "")
+    hSet(exKey("exp1", i), "")
+    hSet(exKey("exp2", i), "")
+  st.examples = vals.len
+  renderExamples(vals)
+  saveAll()
+  allStats()
+  result = vals.len
 
 proc importPuzzle(year, day: int) =
   if year >= 2015: st.year = year
@@ -422,8 +406,8 @@ proc importPuzzle(year, day: int) =
     got.add " (your saved puzzle input was kept)"
   st.puzzleOpen = true
   loadDay()
-  let n = fillExamples()
-  if n > 0: got.add ", and filled " & $n & (if n == 1: " example with its answers" else: " examples with their answers") & " (check them in Input)"
+  let n = setExamples()
+  if n > 0: got.add " and " & $n & (if n == 1: " example" else: " examples")
   setText("puzzle-msg", "Imported " & got & ".")
 
 proc useExample(k: int) =
@@ -785,7 +769,15 @@ Tap **Test** to run on the examples you pasted in **Input**, **Input** to run on
 - `echo` and `debugEcho` cannot print a tuple yet: print its fields, `echo kv.key, " ", kv.val`.
 
 ## The puzzle
-**Puzzle** (before Test) opens the day's text under the header, restyled to read on a phone. On the adventofcode.com page tap **Select all** and **Copy**, then paste it in the panel; or set up the bookmark the panel describes, which also brings your puzzle input (if empty here). Pasting also fills the examples in **Input** with the puzzle's example and its answers (only fields you left empty; part 2 adds its answer, or a new example if it brings one). Every example block also gets **Use as example**.
+**Puzzle** (before Test) opens the day's text under the header, restyled to read on a phone. On the adventofcode.com page tap **Select all** and **Copy**, then paste it in the panel; or set up the bookmark the panel describes, which also brings your puzzle input (if empty here). The paste box also takes examples with their answers, after the puzzle text or on their own, one block each:
+
+```
+@@ example 11 31
+3   4
+4   3
+```
+
+The numbers after `example` are the expected answers for part 1 and part 2 (`-` or nothing when not known yet). Examples pasted this way replace the ones in **Input**. Each code block of the puzzle text also has **Use as example**.
 
 ## Sharing
 **Share** under the editor makes a link with your code and your name (set once, kept in this browser). Whoever opens it sees the code read only and can run it on their own input. **Fork to edit** copies it into their own day. Tapping a line number leaves a note or a question; **Send notes** makes a new link with the code and every note, to send back, or copies the discussion as Markdown.
@@ -1354,10 +1346,10 @@ proc act() {.exportc: "act".} =
     importPuzzle(toInt(a.word(1), st.year), max(1, min(25, toInt(a.word(2), st.day))))
     allStats()
   of "useexample": useExample(toInt(a.word(1)))
-  of "fillexamples":
-    let n = fillExamples()
-    setText("puzzle-msg", if n > 0: "Filled " & $n & (if n == 1: " example" else: " examples") & ": check them in Input."
-                          else: "The examples in Input already have everything the puzzle text gives.")
+  of "setexamples":
+    if st.viewing: leaveView()
+    let n = setExamples()
+    setText("puzzle-msg", "Set " & $n & (if n == 1: " example" else: " examples") & ": see Input.")
   of "addexample":
     var vals = exampleValues()
     vals.add ("", "", "")

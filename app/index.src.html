@@ -340,59 +340,13 @@ const H = window.H = {
     for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === name);
     window.scrollTo(0, 0); H.set("aoc-nimony/tab", name);
   },
-  pending: { html: "", input: "" },
+  pending: { html: "", input: "", examples: "" },
   preText(k) { const e = document.querySelectorAll("#puzzle-body .aoc pre")[k]; return e ? e.textContent : ""; },
   decoratePuzzle() {
     document.querySelectorAll("#puzzle-body .aoc pre").forEach((pre, k) => {
       const b = document.createElement("button"); b.className = "useex"; b.dataset.act = "useexample " + k; b.textContent = "Use as example";
       pre.after(b);
     });
-  },
-  // the examples of a puzzle text, with their answers: "input\x1fpart 1\x1fpart 2" records joined by \x1e.
-  // Each part's example is the first code block after a line that says "example" (else its first block);
-  // its answer is the last emphasised code of that part (AoC writes it as <code><em>11</em></code>).
-  puzzleExamples(html) {
-    const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
-    const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-    const value = (t) => { t = t.trim().toLowerCase(); const i = words.indexOf(t); return i >= 0 ? String(i) : t; };
-    // the count an intro gives its blocks: "each of these maps contains <em>one</em> square", "contains 30 squares"
-    const count = (p) => {
-      if (!p) return "";
-      for (const em of p.querySelectorAll("em")) { const v = value(em.textContent); if (/^-?\d+$/.test(v)) return v; }
-      const t = p.textContent.toLowerCase();
-      if (!/\b(contains?|has|have|gives?|is|are|total|sum|of)\b/.test(t)) return "";
-      const m = t.match(new RegExp("\\b(\\d+|" + words.join("|") + ")\\b(?![^(]*\\))"));
-      return m ? value(m[1]) : "";
-    };
-    const segs = []; let cur = null;
-    for (const n of doc.body.firstChild.children) {
-      if (n.tagName === "H2") { cur = { pres: [], ans: "", intro: null }; segs.push(cur); continue; }
-      if (!cur) continue;
-      if (n.tagName === "PRE") {
-        const intro = cur.intro;
-        cur.pres.push({ text: n.textContent, said: !!intro && /example|for instance|these|this map/i.test(intro.textContent), n: count(intro) });
-        continue;
-      }
-      if (n.tagName === "P") cur.intro = n;
-      for (const c of n.querySelectorAll("code")) {
-        const t = c.textContent.trim(), em = c.closest("em") || c.querySelector("em");
-        if (em && em.textContent.trim() === t && t && t.length <= 40 && !/\s/.test(t)) cur.ans = t;
-      }
-    }
-    const ex = [];
-    const put = (text, part, ans) => {
-      let e = ex.find((x) => x[0] === text);
-      if (!e) { e = [text, "", ""]; ex.push(e); }
-      if (ans && !e[part]) e[part] = ans;
-    };
-    segs.slice(0, 2).forEach((seg, k) => {
-      const counted = seg.pres.filter((p) => p.said && p.n);
-      if (counted.length >= 2) { for (const p of counted) put(p.text, k + 1, p.n); return; }   // several small examples
-      const p = seg.pres.find((p) => p.said) || (k === 0 ? seg.pres[0] : null);
-      if (p && (k === 0 || !ex.length || !ex.some((e) => e[0] === p.text))) put(p.text, k + 1, seg.ans);
-      else if (ex.length && seg.ans && !ex[0][k + 1]) ex[0][k + 1] = seg.ans;
-    });
-    return ex.map((e) => e.join("\x1f")).join("\x1e");
   },
   show(id, on) { const e = $(id); if (e) e.hidden = !on; },
   // share links: the payload text, deflated, base64url, after #s=
@@ -508,26 +462,12 @@ function aocFromText(text) {
   // a sentence on a line of its own, even right after a code block: "These maps each contain two squares:"
   const sentence = (l) => /^[A-Z]/.test(l) && /[.:!?]$/.test(l.trim()) && l.trim().split(/\s+/).length >= 4 &&
     (l.match(/[A-Za-z ]/g) || []).length > 0.75 * l.trim().length;
-  const out = []; let chunk = [], said = "";
+  const out = []; let chunk = [];
   const pre = (ls) => out.push("<pre><code>" + e(ls.join("\n")) + "</code></pre>");
   const flush = () => {
     if (!chunk.length) return;
-    if (chunk.every(prose)) { for (const l of chunk) out.push("<p>" + e(l.trim()) + "</p>"); said = chunk[chunk.length - 1]; }
-    else if (!chunk.every((l) => /^\S+$/.test(l))) pre(chunk);
-    else {
-      // grids copied as plain text lose the gaps between them: split where the width changes and,
-      // after "these"/"each", a run of w-wide lines into w-by-w squares
-      let run = [];
-      const end = () => {
-        const w = run[0].length, k = run.length / w;
-        if (/\b(these|each)\b/i.test(said) && w > 1 && k > 1 && Number.isInteger(k))
-          for (let i = 0; i < k; i++) pre(run.slice(i * w, (i + 1) * w));
-        else pre(run);
-        run = [];
-      };
-      for (const l of chunk) { if (run.length && l.length !== run[0].length) end(); run.push(l); }
-      end();
-    }
+    if (chunk.every(prose)) { for (const l of chunk) out.push("<p>" + e(l.trim()) + "</p>"); }
+    else pre(chunk);
     chunk = [];
   };
   for (const l of lines) {
@@ -536,16 +476,33 @@ function aocFromText(text) {
     if (h) { flush(); out.push("<h2>--- " + e(h[1].replace(/\s+/g, " ").trim()) + " ---</h2>"); continue; }
     if (/^\s*Your puzzle answer was/.test(l)) { flush(); continue; }
     if (!l.trim()) { flush(); continue; }
-    if (sentence(l)) { flush(); out.push("<p>" + e(l.trim()) + "</p>"); said = l; continue; }
+    if (sentence(l)) { flush(); out.push("<p>" + e(l.trim()) + "</p>"); continue; }
     chunk.push(l.replace(/\s+$/, ""));
   }
   flush();
   return { d: +m[1], html: out.join("") };
 }
+// the paste format: optional puzzle text, then examples, each after a line
+//   @@ example <part 1 answer> <part 2 answer>      ("-" or nothing: not known yet)
+// Examples given this way replace the ones in Input; nothing is guessed from the puzzle text.
+function pasteFormat(text) {
+  const parts = text.replace(/\r/g, "").split(/^@@[ \t]*example\b(.*)\n?/m);
+  const ex = [];
+  for (let i = 1; i < parts.length; i += 2) {
+    const a = parts[i].trim().split(/\s+/).map((x) => (x === "-" ? "" : x));
+    ex.push([parts[i + 1].replace(/\n+$/, ""), a[0] || "", a[1] || ""].join("\x1f"));
+  }
+  return { puzzle: parts[0], examples: ex.join("\x1e") };
+}
 function pasteAoc(html, text) {
+  let examples = "";
+  if (/^@@[ \t]*example\b/m.test(text || "")) {
+    const f = pasteFormat(text); examples = f.examples; text = f.puzzle; html = "";
+    if (!AOC_DAY.test(text)) { H.pending = { html: "", input: "", examples }; act("setexamples"); return true; }
+  }
   const p = (html && aocFromHtml(html)) || aocFromText(text || "");
   if (!p) { H.text("puzzle-msg", "That does not look like an AoC puzzle page: open the day, Select all, Copy, then paste here."); return false; }
-  H.pending = { html: p.html, input: "" };
+  H.pending = { html: p.html, input: "", examples };
   act("aoc " + aocYear(html || "", text || "") + " " + p.d);
   return true;
 }
@@ -582,7 +539,7 @@ function openHash() {
   if (p) {
     unpackShare(p[1]).then((t) => {
       const o = JSON.parse(t);
-      H.pending = { html: sanitizeAoc(String(o.html || "")), input: String(o.input || "") };
+      H.pending = { html: sanitizeAoc(String(o.html || "")), input: String(o.input || ""), examples: "" };
       H.clearHash(); act("aoc " + (o.y | 0) + " " + (o.d | 0));
     }, () => act("badlink The puzzle import was cut short; try the bookmark again."));
     return;
