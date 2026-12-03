@@ -348,6 +348,34 @@ const H = window.H = {
       pre.after(b);
     });
   },
+  // the examples of a puzzle text, with their answers: "input\x1fpart 1\x1fpart 2" records joined by \x1e.
+  // Each part's example is the first code block after a line that says "example" (else its first block);
+  // its answer is the last emphasised code of that part (AoC writes it as <code><em>11</em></code>).
+  puzzleExamples(html) {
+    const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+    const segs = []; let cur = null;
+    for (const n of doc.body.firstChild.children) {
+      if (n.tagName === "H2") { cur = { pres: [], ans: "" }; segs.push(cur); continue; }
+      if (!cur) continue;
+      if (n.tagName === "PRE") {
+        const prev = n.previousElementSibling, said = !!prev && /example|for instance/i.test(prev.textContent);
+        cur.pres.push({ text: n.textContent, said }); continue;
+      }
+      for (const c of n.querySelectorAll("code")) {
+        const t = c.textContent.trim(), em = c.closest("em") || c.querySelector("em");
+        if (em && em.textContent.trim() === t && t && t.length <= 40 && !/\s/.test(t)) cur.ans = t;
+      }
+    }
+    const pick = (seg) => (seg.pres.find((p) => p.said) || seg.pres[0] || {}).text;
+    const ex = [];
+    if (segs[0]) { const t = pick(segs[0]); if (t) ex.push([t, segs[0].ans, ""]); }
+    if (segs[1]) {
+      const p = segs[1].pres.find((p) => p.said && !ex.some((e) => e[0] === p.text));
+      if (p) ex.push([p.text, "", segs[1].ans]);
+      else if (ex.length) ex[0][2] = segs[1].ans;
+    }
+    return ex.map((e) => e.join("\x1f")).join("\x1e");
+  },
   show(id, on) { const e = $(id); if (e) e.hidden = !on; },
   // share links: the payload text, deflated, base64url, after #s=
   share(text) {
