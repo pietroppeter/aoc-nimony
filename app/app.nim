@@ -325,13 +325,20 @@ proc allStats() =
   inputStats("in-input", "st-input")
 
 
-# ---- the puzzle text: imported from adventofcode.com by a bookmark ----------------------------
-# The bookmark runs on the AoC page, takes its article(s) and, when logged in, your input, and
-# opens this app with them deflated into `#aoc=`; the host sanitises the HTML before we see it.
+# ---- the puzzle text: pasted from adventofcode.com, or imported by a bookmark ----------------
+# Paste: on the AoC page Select all, Copy, then paste here; the host parses the copied page
+# (HTML when the browser gives it, plain text otherwise) and sanitises it before we see it.
+# Bookmark: it runs on the AoC page, takes its article(s) and, when logged in, your input, and
+# opens the GitHub Pages copy of this app with them deflated into `#aoc=`.
 
 const bookmarklet = """javascript:(async()=>{const m=location.pathname.match(/^\/(\d+)\/day\/(\d+)/);if(!m){alert('Open an Advent of Code puzzle page first');return}const html=[...document.querySelectorAll('article.day-desc')].map(e=>e.outerHTML).join('');let input='';try{const r=await fetch(m[0]+'/input');if(r.ok)input=await r.text()}catch(e){}const z=new Response(new Blob([new TextEncoder().encode(JSON.stringify({y:+m[1],d:+m[2],html,input}))]).stream().pipeThrough(new CompressionStream('deflate-raw')));const b=new Uint8Array(await z.arrayBuffer());let s='';for(const x of b)s+=String.fromCharCode(x);location.href='https://pietroppeter.github.io/aoc-nimony/#aoc='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')})()"""
 
 proc puzzleUrl(): string = "https://adventofcode.com/" & $st.year & "/day/" & $st.day
+
+proc pasteBox(): string =
+  "<div class=\"aoc-paste\"><button class=\"pbtn\" data-act=\"pasteaoc\">Paste the copied page</button>" &
+    "<textarea id=\"aoc-paste\" rows=\"2\" placeholder=\"…or touch and hold here and choose Paste\" " &
+    "aria-label=\"Paste the AoC page here\"></textarea></div>"
 
 proc renderPuzzle() =
   show("puzzle", st.puzzleOpen)
@@ -342,20 +349,28 @@ proc renderPuzzle() =
     " on adventofcode.com ↗</a><span id=\"puzzle-msg\"></span></div>"
   if html.len > 0:
     h.add "<div class=\"aoc\">" & html & "</div>" &
-      "<p class=\"hint\">Solved part 1? Tap the import bookmark again on the AoC page to bring in part 2.</p>"
+      "<p class=\"hint\">Solved part 1? Copy the AoC page again (Select all, Copy) and paste it here to bring in part 2.</p>" &
+      pasteBox()
   else:
-    h.add "<div class=\"aoc-setup\"><p><b>Bring the puzzle here, readable, with one tap.</b> A bookmark on the AoC page sends " &
-      "this app the puzzle text (part 2 too once you have solved part 1) and, if you are logged in, your puzzle input. " &
-      "Nothing goes anywhere else: it lands in this browser.</p><ol>" &
+    h.add "<div class=\"aoc-setup\"><p><b>Bring the puzzle here, readable.</b> Nothing goes anywhere else: it stays in this browser.</p><ol>" &
+      "<li><a href=\"" & puzzleUrl() & "\" target=\"_blank\" rel=\"noopener\">Open Day " & $st.day & "</a> on adventofcode.com.</li>" &
+      "<li>Touch and hold some text, tap <b>Select all</b>, then <b>Copy</b>.</li>" &
+      "<li>Come back and paste it here (part 2 too, once you have solved part 1).</li></ol>" &
+      pasteBox() &
+      "<p class=\"hint\">Your puzzle input: open <b>get your puzzle input</b> at the bottom of the AoC page, copy it the same way and paste it in <b>Input</b>.</p>" &
+      "<details><summary>Or a one-tap bookmark (brings your input too)</summary><ol>" &
       "<li><button class=\"inline\" data-copy=\"" & esc(bookmarklet) & "\">Copy the bookmark code</button></li>" &
-      "<li>In Safari, bookmark any page (Share › Add Bookmark), then edit that bookmark and paste the code as its address. Call it <i>To Nimony AoC</i>.</li>" &
-      "<li><a href=\"" & puzzleUrl() & "\" target=\"_blank\" rel=\"noopener\">Open Day " & $st.day & "</a>, open your bookmarks and tap it.</li></ol>" &
-      "<p class=\"hint\">On a computer, drag this to the bookmarks bar: <a class=\"bm\" href=\"" & esc(bookmarklet) & "\">To Nimony AoC</a></p></div>"
+      "<li><b>Chrome on Android</b>: bookmark any page (⋮ › ☆), edit that bookmark, name it <i>nimonyaoc</i> and paste the code as its URL. " &
+      "On the AoC page, type <i>nimonyaoc</i> in the address bar and tap the bookmark that shows up (Chrome runs it only that way, not from the bookmarks list).</li>" &
+      "<li><b>Safari on iPhone</b>: bookmark any page (Share › Add Bookmark), then edit that bookmark and paste the code as its address. " &
+      "On the AoC page, open your bookmarks and tap it.</li>" &
+      "<li>The bookmark opens the app at pietroppeter.github.io, which keeps its own copy of your work, apart from the claude.ai version.</li></ol>" &
+      "<p class=\"hint\">On a computer, drag this to the bookmarks bar: <a class=\"bm\" href=\"" & esc(bookmarklet) & "\">To Nimony AoC</a></p></details></div>"
   setHtml("puzzle-body", h)
   if html.len > 0: decoratePuzzle()
 
 proc importPuzzle(year, day: int) =
-  st.year = year
+  if year >= 2015: st.year = year
   st.day = day
   let html = pendingHtml()
   let input = pendingInput()
@@ -729,7 +744,7 @@ Tap **Test** to run on the examples you pasted in **Input**, **Input** to run on
 - `echo` and `debugEcho` cannot print a tuple yet: print its fields, `echo kv.key, " ", kv.val`.
 
 ## The puzzle
-**Puzzle** (before Test) opens the day's text under the header, restyled to read on a phone. It gets there with a bookmark you tap on the adventofcode.com page: the panel explains how to set it up. It also brings your puzzle input (if empty here), and every example block gets **Use as example**.
+**Puzzle** (before Test) opens the day's text under the header, restyled to read on a phone. On the adventofcode.com page tap **Select all** and **Copy**, then paste it in the panel; or set up the bookmark the panel describes, which also brings your puzzle input (if empty here). Every example block gets **Use as example**.
 
 ## Sharing
 **Share** under the editor makes a link with your code and your name (set once, kept in this browser). Whoever opens it sees the code read only and can run it on their own input. **Fork to edit** copies it into their own day. Tapping a line number leaves a note or a question; **Send notes** makes a new link with the code and every note, to send back, or copies the discussion as Markdown.
