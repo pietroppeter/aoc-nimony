@@ -1056,6 +1056,180 @@ proc startRun(mode: Mode) =
   let src = if st.viewing: st.view.code else: getValue("editor")
   runRaw(toJs(src), toJs(ids), if mode == mTest: cstring"test" else: cstring"input")
 
+# ---- the token strip (UI branch "strip"): whole tokens the code makes likely ----------------
+# Called on every pause in typing with the caret position; renders buttons into #strip.
+# Each button carries the text to insert (data-tok), how many chars before the caret it
+# replaces (data-del), and where the caret goes after it (data-back: chars back from the end).
+
+const identChars = {'a'..'z', 'A'..'Z', '0'..'9', '_'}
+const stmtStarters = ["let", "var", "for", "if", "while", "result", "echo", "return", "elif", "else", "proc", "case", "of"]
+const afterDot = ["len", "add", "split", "splitLines", "strip", "parseInt", "contains", "find",
+  "high", "low", "startsWith", "endsWith", "replace", "inc", "dec", "toLowerAscii", "items", "pairs"]
+
+proc normName(w: string): string =
+  ## Nim's identifier equality, roughly: first char exact, then no case, no underscores
+  result = ""
+  for i, c in w:
+    if i == 0: result.add c
+    elif c != '_': result.add toLowerAscii(c)
+
+proc fileIdents(src: string; skipAt: int): seq[(string, int)] =
+  ## identifiers of the code with how often they appear (most first); skips the word
+  ## that touches position `skipAt` (the one being typed) and the keywords
+  result = @[]
+  var i = 0
+  while i < src.len:
+    let c = src[i]
+    let atLineStart = i == 0 or src[i - 1] == '\n'
+    if atLineStart and (src.continuesWith("import ", i) or src.continuesWith("from ", i) or src.continuesWith("include ", i)):
+      while i < src.len and src[i] != '\n': inc i     # module names are not values
+    elif c == '{' and i + 1 < src.len and src[i + 1] == '.':
+      while i + 1 < src.len and not (src[i] == '.' and src[i + 1] == '}'): inc i   # pragmas
+      i += 2
+    elif c == '#':
+      while i < src.len and src[i] != '\n': inc i
+    elif c == '"':
+      inc i
+      while i < src.len and src[i] != '"' and src[i] != '\n':
+        if src[i] == '\\': inc i
+        inc i
+      inc i
+    elif c in {'a'..'z', 'A'..'Z', '_'}:
+      var j = i
+      while j < src.len and src[j] in identChars: inc j
+      let w = src.substr(i, j - 1)
+      if not (skipAt >= i and skipAt <= j) and not isKeyword(w) and w.len > 1:
+        var found = false
+        for k in 0 ..< result.len:
+          if result[k][0] == w:
+            result[k][1] = result[k][1] + 1
+            found = true
+            break
+        if not found: result.add (w, 1)
+      i = j
+    elif c in {'0'..'9'}:
+      while i < src.len and src[i] in identChars: inc i
+    else: inc i
+  # most used first (a small insertion sort: files are short)
+  for a in 1 ..< result.len:
+    var b = a
+    while b > 0 and result[b - 1][1] < result[b][1]:
+      let t = result[b - 1]
+      result[b - 1] = result[b]
+      result[b] = t
+      dec b
+
+proc importedModules(src: string): seq[string] =
+  ## the module names of the `import` lines (`import std/[strutils, aoc]` -> strutils, aoc), plus system
+  result = @["system"]
+  for l in src.splitLines:
+    let t = l.strip
+    if t.startsWith("import ") or t.startsWith("from "):
+      var cur = ""
+      for c in t.substr(t.find(' ') + 1) & ",":
+        if c in identChars: cur.add c
+        elif c == '/': cur = ""
+        elif c in {',', ']', ' '}:
+          if cur.len > 0 and cur != "std" and cur != "import": result.add cur
+          cur = ""
+        if c == ' ' and t.startsWith("from"): break
+
+proc modName(path: string): string =
+  let slash = path.rfind('/')
+  result = path.substr(slash + 1)
+  if result.endsWith(".nim"): result = result.substr(0, result.len - 5)
+
+proc stdNames(src: string): seq[(string, Sym)] =
+  ## the exported routines of the modules the code imports (module name, symbol)
+  result = @[]
+  buildIndex()
+  let mods = importedModules(src)
+  for (path, s) in st.stdIndex:
+    let m = modName(path)
+    if m in mods and isRoutineKw(s.kind): result.add (m, s)
+
+proc wantsParens(s: Sym; dotted: bool): bool =
+  ## insert `name()` for a call that takes arguments (after a dot: more than the first)
+  let open = s.sig.find('(')
+  if open < 0 or s.kind == "iterator" and dotted: return false
+  let close = s.sig.find(')', open)
+  let params = if close > open: s.sig.substr(open + 1, close - 1).strip else: ""
+  if params.len == 0: return false
+  result = if dotted: ',' in params or ';' in params else: true
+
+proc tokButton(label, tok: string; del: int; back = 0; cls = ""): string =
+  result = "<button data-tok=\"" & esc(tok) & "\" data-del=\"" & $del & "\" data-back=\"" & $back & "\"" &
+    (if cls.len > 0: " class=\"" & cls & "\"" else: "") & ">" & esc(label) & "</button>"
+
+proc push(items: var seq[string]; seen: var seq[string]; key, html: string) =
+  if key notin seen and items.len < 14:
+    seen.add key
+    items.add html
+
+proc matches(w, prefix: string): bool =
+  ## `w` completes `prefix` (Nim style equality), and is not just `prefix` itself
+  result = prefix.len == 0 or (normName(w).startsWith(normName(prefix)) and w != prefix)
+
+proc suggest(pos: int) =
+  let src = getValue("editor")
+  let p = max(0, min(pos, src.len))
+  var a = p
+  while a > 0 and src[a - 1] in identChars: dec a
+  let prefix = src.substr(a, p - 1)
+  var ls = a
+  while ls > 0 and src[ls - 1] != '\n': dec ls
+  let before = src.substr(ls, a - 1)
+  let bt = before.strip
+  let dotted = before.endsWith(".")
+  let words = bt.split(' ')
+  var items: seq[string] = @[]
+  var seen: seq[string] = @[]
+  if prefix.len == 0 and not dotted:
+    # what usually comes next, from the shape of the line so far
+    if bt.len == 0:
+      for k in stmtStarters: push(items, seen, k, tokButton(k, k & (if k == "else": ":" else: " "), 0, 0, "kw"))
+    elif words.len == 2 and words[0] == "for" or words.len == 3 and words[0] == "for" and words[1].endsWith(","):
+      push(items, seen, "in", tokButton("in", "in ", 0, 0, "kw"))
+    elif bt.endsWith(" in") or bt == "in":
+      push(items, seen, "0 ..< ", tokButton("0 ..< n", "0 ..< ", 0))
+      push(items, seen, "lines()", tokButton("lines()", "lines()", 0))
+    elif (bt.startsWith("if ") or bt.startsWith("elif ") or bt.startsWith("while ")) and not bt.endsWith(":"):
+      for k in ["and", "or", "not", "==", "!=", "<", ">", "in"]: push(items, seen, k, tokButton(k, k & " ", 0, 0, "kw"))
+      push(items, seen, ":", tokButton(":", ":", 0, 0, "kw"))
+    elif bt.startsWith("proc ") and bt.endsWith(")"):
+      push(items, seen, ": int =", tokButton(": int =", ": int =", 0, 0, "kw"))
+      push(items, seen, " =", tokButton("=", " =", 0, 0, "kw"))
+      push(items, seen, " {.raises.} =", tokButton("{.raises.} =", " {.raises.} =", 0, 0, "kw"))
+    elif before.endsWith(" ") and bt.len > 0 and bt[^1] in identChars:
+      for k in ["=", "+=", "==", "and", "or", "in", ".."]: push(items, seen, k, tokButton(k, k & " ", 0, 0, "kw"))
+  # names: the file's own first, then (after a dot or with a prefix) the imported std routines
+  if not dotted:
+    for (w, n) in fileIdents(src, p):
+      if matches(w, prefix): push(items, seen, w, tokButton(w, w, prefix.len))
+    if prefix.len > 0:
+      for k in keywords:
+        if matches(k, prefix): push(items, seen, k, tokButton(k, k & " ", prefix.len, 0, "kw"))
+  if dotted or prefix.len > 0:
+    let names = stdNames(src)
+    if dotted:
+      for w in afterDot:
+        if not matches(w, prefix): continue
+        for (m, s) in names:
+          if s.name == w:
+            let par = wantsParens(s, true)
+            push(items, seen, w, tokButton(w, w & (if par: "()" else: ""), prefix.len, (if par: 1 else: 0)))
+            break
+    for (m, s) in names:
+      if matches(s.name, prefix):
+        let par = wantsParens(s, dotted)
+        push(items, seen, s.name, tokButton(s.name, s.name & (if par: "()" else: ""), prefix.len, (if par: 1 else: 0), "std"))
+    if dotted:
+      for (w, n) in fileIdents(src, p):
+        if matches(w, prefix): push(items, seen, w, tokButton(w, w, prefix.len))
+  var h = ""
+  for it in items: h.add it
+  setHtml("strip", h)
+
 # ---- the one entry point: H.arg holds the event ----------------------------------------------
 
 proc act() {.exportc: "act".} =
@@ -1088,6 +1262,7 @@ proc act() {.exportc: "act".} =
     st.year = max(2015, min(2030, st.year + toInt(a.word(1))))
     loadDay()
   of "hl": renderHighlight()
+  of "suggest": suggest(toInt(a.word(1)))
   of "save":
     saveAll()
     allStats()
