@@ -166,6 +166,9 @@ main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10
 .aoc em.star{color:var(--gold);background:none}
 .aoc .useex{display:block;margin:0 0 10px auto;border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:34px;padding:0 10px;font-size:13px}
 .aoc-setup ol{padding-left:20px}.aoc-setup li{margin:6px 0}
+.aoc-paste{margin:6px 0 10px}.aoc-paste textarea{width:100%;min-height:64px;font:16px var(--font);border:1px dashed var(--gold);border-radius:10px;padding:8px 10px;background:var(--paper);color:var(--ink);resize:vertical}
+.aoc-paste .pbtn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--gold);background:var(--paper);font-weight:700;margin:6px 0}
+.aoc-setup details{margin-top:10px}.aoc-setup summary{font-weight:700;min-height:36px;display:flex;align-items:center}
 .aoc-setup .bm{font-weight:700;border:1px dashed var(--gold);border-radius:8px;padding:2px 8px;text-decoration:none}
 /* examples and their results */
 .exrow{margin:8px 0 0}
@@ -371,7 +374,7 @@ dialog.rv-sheet[open] { animation: rv-down .2s ease-out; }
 
 <h2 id="use"><a href="#about-toc" data-act="jump about-toc">Using it</a></h2>
 <p>Pick the day with the arrows at the top. In <b>Input</b>, paste the puzzle's example and the answers it should give (add more examples if the puzzle has several), then your personal puzzle input. Write your solution in <b>Code</b> and tap <b>Test</b> (every example, each checked against its own answers) or <b>Input</b> (your puzzle input). Your program always reads the chosen text as <code>input.txt</code>; <code>example.txt</code> and <code>puzzle.txt</code> are there too.</p>
-<p><b>Puzzle</b>, before Test, opens the day's text under the header, restyled to read on a phone. It arrives with a bookmark you tap on the adventofcode.com page (the panel shows how to add it): the bookmark sends the puzzle text and, when you are logged in, your puzzle input, straight to this page and nowhere else. Each example block in the text has a <b>Use as example</b> button. A page cannot restyle or read adventofcode.com in a frame, which is why the text is brought in rather than embedded.</p>
+<p><b>Puzzle</b>, before Test, opens the day's text under the header, restyled to read on a phone. It arrives by copy and paste: on the adventofcode.com page you tap Select all and Copy, then paste in the panel, and the app pulls the puzzle articles out of the copied page (its HTML when the browser offers it, else the plain text, rebuilt into paragraphs and code blocks). A bookmark you tap on the AoC page also works and brings your puzzle input too, but phones make bookmarklets awkward: Chrome on Android runs one only when you type its name in the address bar, and it opens the GitHub Pages copy of the app. Each example block in the text has a <b>Use as example</b> button. A page cannot restyle or read adventofcode.com in a frame, which is why the text is brought in rather than embedded.</p>
 <p>The output view shows each <code>Part N: value</code> line as a card, checks it against the expected answer, and has a Copy button for pasting into adventofcode.com. A compile error links to its line in the editor. Code, inputs and answers are saved per day in this browser.</p>
 <p><b>Share</b> under the editor makes a link with your code and your name, compressed into the URL; inputs and answers never leave your browser. The person who opens it sees your code read only and can run it on their own input, <b>fork</b> it into their own day, or tap a line number to leave a note or a question. <b>Send notes</b> makes a new link with the code and the whole discussion, to send back, or copies it as Markdown.</p>
 <p><code>import std/aoc</code> gives <code>lines()</code>, <code>blocks()</code>, <code>grid()</code>, <code>ints(s)</code>, <code>ints64(s)</code>, <code>answer(part, value)</code> and <code>run(solve)</code>. The <b>Std</b> tab browses and searches Nimony's standard library as it is in this build, with its docs and source, plus the language manual and a short "Nimony for AoC" guide.</p>
@@ -576,6 +579,84 @@ function sanitizeAoc(html) {
   for (const a of root.querySelectorAll("article")) a.replaceWith(...a.childNodes);
   return root.innerHTML;
 }
+// the puzzle text from a copied AoC page ("Select all", Copy, then paste in the app):
+// a browser copies it as HTML (kept as is, sanitised) and as plain text (rebuilt into paragraphs)
+const AOC_STOP = /^\s*(To begin, get your puzzle input|Answer:|Both parts of this puzzle are complete|At this point, you should|You can also \[?Share|If you still want to see it|Although it hasn't changed)/;
+const AOC_DAY = /---\s*Day\s+(\d+)\s*:.*?---/;
+function aocYear(html, text) {
+  const m = html.match(/adventofcode\.com\/(20[1-9]\d)\//) || html.match(/href="\/(20[1-9]\d)\//) || text.split(AOC_DAY)[0].match(/\b(20[1-9]\d)\b/);
+  return m ? +m[1] : 0;
+}
+function aocFromHtml(html) {
+  const doc = new DOMParser().parseFromString("<div>" + sanitizeAoc(html) + "</div>", "text/html");
+  const out = []; let day = 0;
+  for (const n of doc.body.firstChild.children) {
+    const t = n.textContent.trim();
+    if (!day) { const m = n.tagName === "H2" && t.match(AOC_DAY); if (m) day = +m[1]; else continue; }
+    if (AOC_STOP.test(t)) break;
+    if (!["H2", "P", "PRE", "UL", "OL"].includes(n.tagName) || /^Your puzzle answer was/.test(t)) continue;
+    out.push(n.outerHTML);
+  }
+  return day ? { d: day, html: out.join("") } : null;
+}
+function aocFromText(text) {
+  const m = text.match(AOC_DAY); if (!m) return null;
+  const e = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const prose = (l) => !/^\s/.test(l) && (/[A-Za-z]{2,},? [a-z]{2,} [a-z]{2,}/.test(l) || /^[A-Z][a-z]+( [a-z]+)*[.:!?]$/.test(l.trim()));
+  const lines = text.slice(m.index).replace(/\r/g, "").split("\n");
+  const out = []; let chunk = [];
+  const flush = () => {
+    if (!chunk.length) return;
+    if (chunk.every(prose)) for (const l of chunk) out.push("<p>" + e(l.trim()) + "</p>");
+    else out.push("<pre><code>" + e(chunk.join("\n")) + "</code></pre>");
+    chunk = [];
+  };
+  for (const l of lines) {
+    if (AOC_STOP.test(l)) break;
+    const h = l.trim().match(/^---\s*(Day\s+\d+\s*:.*|Part Two)\s*---$/);
+    if (h) { flush(); out.push("<h2>--- " + e(h[1].replace(/\s+/g, " ").trim()) + " ---</h2>"); continue; }
+    if (/^\s*Your puzzle answer was/.test(l)) { flush(); continue; }
+    if (!l.trim()) { flush(); continue; }
+    chunk.push(l.replace(/\s+$/, ""));
+  }
+  flush();
+  return { d: +m[1], html: out.join("") };
+}
+function pasteAoc(html, text) {
+  const p = (html && aocFromHtml(html)) || aocFromText(text || "");
+  if (!p) { H.text("puzzle-msg", "That does not look like an AoC puzzle page: open the day, Select all, Copy, then paste here."); return false; }
+  H.pending = { html: p.html, input: "" };
+  act("aoc " + aocYear(html || "", text || "") + " " + p.d);
+  return true;
+}
+window.addEventListener("paste", (ev) => {
+  if (ev.target.id !== "aoc-paste") return;
+  const dt = ev.clipboardData; if (!dt) return;
+  const html = dt.getData("text/html"), text = dt.getData("text/plain");
+  if (!html && !text) return;
+  ev.preventDefault(); pasteAoc(html, text);
+}, true);
+// some phone keyboards paste from their clipboard strip without a paste event
+document.addEventListener("input", (ev) => {
+  if (ev.target.id !== "aoc-paste" || ev.target.value.length < 80) return;
+  if (!pasteAoc("", ev.target.value)) ev.target.value = "";
+});
+async function pasteAocButton() {
+  try {
+    if (!navigator.clipboard) throw 0;
+    if (navigator.clipboard.read) {
+      for (const it of await navigator.clipboard.read()) {
+        const get = async (t) => it.types.includes(t) ? await (await it.getType(t)).text() : "";
+        const html = await get("text/html"), text = await get("text/plain");
+        if (html || text) { pasteAoc(html, text); return; }
+      }
+    }
+    pasteAoc("", await navigator.clipboard.readText());
+  } catch (e) {
+    H.text("puzzle-msg", "The browser did not let me read the clipboard: touch and hold the box and choose Paste.");
+    const b = $("aoc-paste"); if (b) b.focus();
+  }
+}
 function openHash() {
   const p = location.hash.match(/^#aoc=([A-Za-z0-9_-]+)/);
   if (p) {
@@ -687,6 +768,7 @@ document.addEventListener("click", (ev) => {
     setTimeout(() => b.textContent = old, 1400); return;
   }
   if (b.tagName === "A") ev.preventDefault();
+  if (b.dataset.act === "pasteaoc") { pasteAocButton(); return; }
   act(b.dataset.act);
 });
 // inputs to keep: the example cards are re-rendered, so listen on the document
