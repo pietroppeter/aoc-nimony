@@ -20,6 +20,7 @@ License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claud
 | `std/aoc.nim` | `import std/aoc`: `lines()`, `blocks()`, `grid()`, `ints()`, `ints64()`, `answer()`, `run()` |
 | `patches/` | `nimony.diff` (against nim-lang/nimony 51aa83ad) and `nativenif.diff` (against nim-lang/nativenif 35c56a55) |
 | `tools/` | all Nimony or shell: `build.nim` (page), `wb.sh` (tool to wasm), `assets.sh` (std cache and packs, with `pack.nim` and `stdindex.nim`), `prelude.nim` (the std modules to precompile) |
+| `dist/ui/<name>/` | the editor's UI branches (`lines`: a select mode for lines and blocks; `strip`: a token bar computed by `suggest` in `app.nim`; `both`), the same page with `data-ui` and `data-root="../../"`; the Editor picker under the code switches them in place too |
 | `dist/` | the built page, committed; `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to main |
 | `examples/` | solutions used as tests |
 | `blog/` | the devlog: dated nimib posts built into `dist/blog/` ([blog/README.md](blog/README.md)), live at https://pietroppeter.github.io/aoc-nimony/blog/ |

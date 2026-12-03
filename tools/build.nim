@@ -49,6 +49,12 @@ proc main() {.raises.} =
   html = html.replace("<!--REVIEW_JS-->", "<script>\ndocument.addEventListener('DOMContentLoaded', function () {\n" &
     js & "});\n</script>")
   writeFile(Dist & "/index.html", html)
+  # the editor's UI branches: the same page at ui/<name>/, which loads the app from two
+  # folders up (data-root) and starts with that UI (data-ui); same origin, so same saved code
+  for (name, ui) in [("lines", "lines"), ("strip", "strip"), ("both", "lines strip")]:
+    createDir(path(Dist & "/ui/" & name))
+    writeFile(Dist & "/ui/" & name & "/index.html",
+      html.replace("<html lang=\"en\">", "<html lang=\"en\" data-ui=\"" & ui & "\" data-root=\"../../\">"))
   echo "ok ", html.len, " bytes index"
 
 try:

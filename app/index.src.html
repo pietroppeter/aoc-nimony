@@ -69,6 +69,35 @@ a{color:inherit}
 .keys::-webkit-scrollbar{display:none}
 .keys button{flex:none;min-width:40px;min-height:40px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:var(--on-field);font:600 16px var(--mono);padding:0 8px}
 .keys button.wide{font-family:var(--font);font-size:14px}
+/* UI branches (data-ui on <html>, or the Editor picker): "strip" adds a row of whole tokens
+   above the symbol keys; "lines" adds a select mode: tap lines, drag the line numbers, tap a
+   rail to take a block, then act on the lines with the bar at the bottom. */
+.keys.two{flex-direction:column;gap:4px}
+.keys .row{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;width:100%;min-width:0}
+.keys .row::-webkit-scrollbar{display:none}
+.keys .strip button{background:rgba(255,255,255,.22);font:600 15px var(--mono);min-height:38px}
+.keys .strip button.kw{color:var(--gold)}
+.keys .strip button.std::after{content:"·std";font:400 10px var(--font);opacity:.6;margin-left:3px}
+.keys .strip:empty::before{content:"suggestions appear here as you type";color:var(--on-field);opacity:.5;font:13px var(--font);padding:10px 6px}
+.uisel{display:flex;gap:6px;align-items:center}
+.uisel label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.edtools{flex-wrap:wrap}
+.uisel select{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;min-height:36px;padding:0 6px}
+.sel-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.sel-layer > div{position:absolute;left:0;top:0;right:0;will-change:transform}
+.sel-layer .band{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--gold) 28%,transparent);box-shadow:inset 3px 0 0 var(--gold)}
+.sel-layer .rail{position:absolute;width:22px;pointer-events:auto;cursor:pointer}
+.sel-layer .rail::before{content:"";position:absolute;left:8px;top:4px;bottom:4px;width:3px;border-radius:2px;background:color-mix(in srgb,var(--accent) 55%,transparent)}
+.sel-layer .rail.on::before{background:var(--accent)}
+.ed.selmode{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 50%,transparent)}
+.ed.selmode .gut{touch-action:none;cursor:ns-resize;background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.ed.selmode textarea{caret-color:transparent}
+body.selecting .tabs{display:none}
+.selkeys{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:4px;overflow-x:auto;padding:6px 6px calc(6px + var(--bot));background:var(--field);scrollbar-width:none}
+.selkeys::-webkit-scrollbar{display:none}
+.selkeys button{flex:none;min-width:44px;min-height:44px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:var(--on-field);font:600 15px var(--font);padding:0 9px}
+.selkeys button.go{background:var(--gold);color:#201600}
+.selkeys .info{flex:none;align-self:center;color:var(--on-field);opacity:.75;font:12px var(--font);padding:0 4px;min-width:5.5em}
 /* inputs */
 .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
 .card h2{font-size:18px;margin:0 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -225,9 +254,9 @@ p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
   <div id="editor-area">
   <div class="ed">
     <div class="gut"><div id="gut">1</div></div>
-    <div class="layer"><pre id="hl" aria-hidden="true"></pre><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
+    <div class="layer"><pre id="hl" aria-hidden="true"></pre><div class="sel-layer" id="sel-layer" hidden><div id="sel-in"></div></div><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
   </div>
-  <div class="edtools"><span></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  <div class="edtools"><span class="uisel"><button data-sel-start hidden>Select</button><label>Editor <select id="ui-pick" aria-label="Editor UI"><option value="">classic</option><option value="lines">lines</option><option value="strip">strip</option><option value="lines strip">lines + strip</option></select></label></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
   </div>
 </section>
 <div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-body" role="dialog" aria-modal="true"></div></div>
@@ -257,13 +286,25 @@ p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
 </section>
 
 <nav class="keys" id="keys" hidden>
-  <button data-key="indent" class="wide" aria-label="Indent">⇥</button><button data-key="outdent" class="wide" aria-label="Outdent">⇤</button>
+  <div class="row strip" id="strip" hidden></div><div class="row" id="symkeys">
+  <button data-key="select" class="wide" hidden>Select</button><button data-key="indent" class="wide" aria-label="Indent">⇥</button><button data-key="outdent" class="wide" aria-label="Outdent">⇤</button>
   <button data-key="left" class="wide" aria-label="Cursor left">←</button><button data-key="right" class="wide" aria-label="Cursor right">→</button>
   <button data-ins="()">( )</button><button data-ins="[]">[ ]</button><button data-ins="{}">{ }</button><button data-ins='""'>" "</button><button data-ins="''">' '</button>
   <button data-ins=":">:</button><button data-ins="=">=</button><button data-ins=".">.</button><button data-ins=",">,</button><button data-ins="#">#</button>
   <button data-ins="+">+</button><button data-ins="-">-</button><button data-ins="*">*</button><button data-ins="/">/</button><button data-ins="<">&lt;</button><button data-ins=">">&gt;</button>
   <button data-ins="&amp;">&amp;</button><button data-ins="|">|</button><button data-ins="$">$</button><button data-ins="@">@</button><button data-ins="_">_</button><button data-ins="..&lt;">..&lt;</button>
   <button data-key="undo" class="wide" aria-label="Undo">↶</button><button data-key="done" class="wide">Done</button>
+  </div>
+</nav>
+<nav class="selkeys" id="selkeys" hidden aria-label="Selected lines">
+  <span class="info" id="sel-info"></span>
+  <button data-sel="up" aria-label="Move up">▲</button><button data-sel="down" aria-label="Move down">▼</button>
+  <button data-sel="outdent" aria-label="Outdent">⇤</button><button data-sel="indent" aria-label="Indent">⇥</button>
+  <button data-sel="block" aria-label="Grow to the enclosing block">▣ block</button>
+  <button data-sel="dup">Dup</button><button data-sel="cut">Cut</button><button data-sel="copy">Copy</button><button data-sel="paste">Paste ↓</button>
+  <button data-sel="comment">#</button><button data-sel="del" aria-label="Delete lines">⌫</button>
+  <button data-sel="undo" aria-label="Undo">↶</button>
+  <button data-sel="edit" class="go">✎ Type</button><button data-sel="exit">Done</button>
 </nav>
 
 <nav class="tabs" aria-label="Views">
@@ -278,6 +319,8 @@ p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
 /*SIZES*/
 {
 const $ = (id) => document.getElementById(id);
+// a UI branch page lives at ui/<name>/ and finds the app's files two folders up
+const ROOT = document.documentElement.dataset.root || "";
 const ed = $("editor"), hl = $("hl"), gut = $("gut");
 const std = { files: new Map(), ready: new Set() };
 let compiler = null, runner = null, runId = 0, compileTimer = null;
@@ -335,7 +378,7 @@ const H = window.H = {
       const next = (k) => {
         if (k >= inputs.length || id !== runId) { if (id === runId) finish(); return; }
         act("case " + k);
-        runner = new Worker("worker.js", { type: "module" });
+        runner = new Worker(ROOT + "worker.js", { type: "module" });
         runner.onmessage = (r) => {
           const x = r.data;
           if (x.type === "out") act("out " + x.text);
@@ -405,7 +448,7 @@ window.addEventListener("hashchange", openHash);
 function act(s) { H.arg = s; try { window.NIF && NIF.act(); } catch (e) { console.error(e); } }
 function setRunning(on) { $("runs").hidden = on; $("stop").hidden = !on; }
 function startCompiler() {
-  compiler = new Worker("worker.js", { type: "module" });
+  compiler = new Worker(ROOT + "worker.js", { type: "module" });
   compiler.onmessage = (e) => {
     const m = e.data;
     if (m.type === "progress") {
@@ -461,11 +504,13 @@ ed.addEventListener("keydown", (ev) => {
   }
 });
 const keys = $("keys");
-ed.addEventListener("focus", () => { keys.hidden = false; document.body.classList.add("typing"); placeKeys(); });
+ed.addEventListener("focus", () => { if (ed.readOnly) return; keys.hidden = false; document.body.classList.add("typing"); placeKeys(); });
 ed.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== ed) { keys.hidden = true; document.body.classList.remove("typing"); } }, 150));
 keys.addEventListener("pointerdown", (ev) => ev.preventDefault());
 keys.addEventListener("click", (ev) => {
   const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.tok !== undefined) { takeToken(b); return; }
+  if (b.dataset.key === "select") { enterSelect(); return; }
   if (b.dataset.ins !== undefined) {
     const t = b.dataset.ins; const pair = t.length === 2 && "()[]{}\"\"''".includes(t);
     insert(pair ? t : t); if (pair) { const p = ed.selectionStart - 1; ed.setSelectionRange(p, p); }
@@ -476,6 +521,199 @@ keys.addEventListener("click", (ev) => {
   else if (b.dataset.key === "undo") { ed.focus(); document.execCommand("undo"); syncEditor(); }
   else if (b.dataset.key === "done") ed.blur();
 });
+
+// ---- UI branches -------------------------------------------------------------------------
+// The active set comes from the page (ui/<name>/index.html sets data-ui) or the Editor picker.
+let UI = new Set();
+const uiPick = $("ui-pick");
+function applyUI(v) {
+  UI = new Set(String(v || "").split(" ").filter(Boolean));
+  uiPick.value = [...UI].sort().join(" ");
+  keys.classList.toggle("two", UI.has("strip"));
+  $("strip").hidden = !UI.has("strip");
+  document.querySelector('[data-key="select"]').hidden = !UI.has("lines");
+  document.querySelector("[data-sel-start]").hidden = !UI.has("lines");
+  if (!UI.has("lines") && selOn) exitSelect();
+  if (UI.has("strip")) queueSuggest();
+}
+uiPick.addEventListener("change", () => { H.set("aoc-nimony/ui", uiPick.value); applyUI(uiPick.value); });
+
+// ---- strip: whole tokens, computed on the Nimony side (act "suggest <caret>") -----------------
+let suggestTimer = null;
+function queueSuggest() {
+  if (!UI.has("strip")) return;
+  clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(() => act("suggest " + ed.selectionStart), 120);
+}
+ed.addEventListener("input", queueSuggest);
+ed.addEventListener("keyup", queueSuggest);
+ed.addEventListener("click", queueSuggest);
+ed.addEventListener("focus", queueSuggest);
+function takeToken(b) {
+  const del = +b.dataset.del || 0, back = +b.dataset.back || 0;
+  const p = ed.selectionStart;
+  ed.setSelectionRange(Math.max(0, p - del), ed.selectionEnd);
+  insert(b.dataset.tok);
+  if (back) { const q = ed.selectionStart - back; ed.setSelectionRange(q, q); }
+  queueSuggest();
+}
+
+// ---- lines: a select mode over whole lines -------------------------------------------------
+// The textarea turns read-only (no keyboard). A tap selects a line, a tap on another line
+// extends to it, a drag on the line numbers selects a range, a rail beside a block takes the
+// block (again: its parent). The bar moves, indents, copies, pastes and comments the lines.
+let selOn = false, selA = 0, selB = 0, anchor = 0, clip = null, fresh = true;
+const undoStack = [];
+const selLayer = $("sel-layer"), selIn = $("sel-in"), selkeys = $("selkeys"), edBox = document.querySelector(".ed");
+function metrics() {
+  const cs = getComputedStyle(ed);
+  if (!metrics.cw) {
+    const m = document.createElement("span"); m.style.font = cs.font; m.style.position = "absolute"; m.style.visibility = "hidden";
+    m.textContent = "x".repeat(40); document.body.appendChild(m); metrics.cw = m.getBoundingClientRect().width / 40; m.remove();
+  }
+  return { lh: parseFloat(cs.lineHeight), top: parseFloat(cs.paddingTop), left: parseFloat(cs.paddingLeft), cw: metrics.cw };
+}
+const lns = () => ed.value.split("\n");
+const blank = (l) => l.trim() === "";
+const ind = (l) => l.match(/^ */)[0].length;
+function blockEnd(L, h) {
+  let last = h;
+  for (let k = h + 1; k < L.length; k++) {
+    if (blank(L[k])) continue;
+    if (ind(L[k]) <= ind(L[h])) break;
+    last = k;
+  }
+  return last;
+}
+function parentOf(L, h) {
+  for (let i = h - 1; i >= 0; i--) if (!blank(L[i]) && ind(L[i]) < ind(L[h])) return i;
+  return -1;
+}
+function lineAt(clientY) {
+  const r = ed.getBoundingClientRect(), m = metrics();
+  const n = lns().length;
+  return Math.max(0, Math.min(n - 1, Math.floor((clientY - r.top + ed.scrollTop - m.top) / m.lh)));
+}
+function setSel(a, b) {
+  const n = lns().length;
+  selA = Math.max(0, Math.min(a, b, n - 1)); selB = Math.min(n - 1, Math.max(a, b));
+  drawSel();
+}
+function drawSel() {
+  if (!selOn) return;
+  const L = lns(), m = metrics();
+  let h = `<div class="band" style="top:${m.top + selA * m.lh}px;height:${(selB - selA + 1) * m.lh}px"></div>`;
+  for (let i = 0; i < L.length; i++) {
+    if (blank(L[i])) continue;
+    const e = blockEnd(L, i);
+    if (e === i) continue;
+    const on = i === selA && e === selB ? " on" : "";
+    h += `<div class="rail${on}" data-rail="${i}" style="left:${Math.max(0, m.left + ind(L[i]) * m.cw - 9)}px;top:${m.top + (i + 1) * m.lh}px;height:${(e - i) * m.lh}px"></div>`;
+  }
+  selIn.innerHTML = h;
+  syncSelScroll();
+  const k = selB - selA + 1;
+  $("sel-info").textContent = k === 1 ? `line ${selA + 1}` : `lines ${selA + 1}–${selB + 1}`;
+}
+function syncSelScroll() { selIn.style.transform = `translate(${-ed.scrollLeft}px, ${-ed.scrollTop}px)`; }
+ed.addEventListener("scroll", () => { if (selOn) syncSelScroll(); });
+function enterSelect() {
+  if (!UI.has("lines")) return;
+  const line = ed.value.slice(0, ed.selectionStart).split("\n").length - 1;
+  const endLine = ed.value.slice(0, ed.selectionEnd).split("\n").length - 1;
+  selOn = true; ed.readOnly = true; ed.setAttribute("inputmode", "none"); ed.blur();
+  edBox.classList.add("selmode"); selLayer.hidden = false; selkeys.hidden = false; keys.hidden = true;
+  document.body.classList.add("selecting"); document.body.classList.remove("typing");
+  anchor = line; fresh = true; setSel(line, endLine);
+}
+function exitSelect(type) {
+  selOn = false; ed.readOnly = false; ed.removeAttribute("inputmode");
+  edBox.classList.remove("selmode"); selLayer.hidden = true; selkeys.hidden = true; selIn.innerHTML = "";
+  document.body.classList.remove("selecting");
+  if (type) {
+    const L = lns(); let p = 0; for (let i = 0; i < selB; i++) p += L[i].length + 1; p += L[selB].length;
+    ed.focus(); ed.setSelectionRange(p, p);
+  }
+}
+// taps on the code: a short touch that did not scroll
+let tap = null;
+ed.addEventListener("pointerdown", (ev) => { if (selOn) tap = { y: ev.clientY, x: ev.clientX, t: Date.now(), st: ed.scrollTop }; });
+ed.addEventListener("pointerup", (ev) => {
+  if (!selOn || !tap) return;
+  const moved = Math.abs(ev.clientY - tap.y) + Math.abs(ev.clientX - tap.x) > 10 || ed.scrollTop !== tap.st;
+  tap = null; if (moved) return;
+  ev.preventDefault();
+  const l = lineAt(ev.clientY);
+  if (!fresh && selA === selB && l !== selA) setSel(anchor, l);   // second tap: extend from the first
+  else { anchor = l; setSel(l, l); }                              // first tap, or a tap after a range: start there
+  fresh = false;
+  ed.setSelectionRange(0, 0);
+});
+// rails
+selLayer.addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-rail]"); if (!r) return;
+  const L = lns(); const h = +r.dataset.rail; const e = blockEnd(L, h);
+  if (selA === h && selB === e) { const p = parentOf(L, h); if (p >= 0) { anchor = p; setSel(p, blockEnd(L, p)); } }
+  else { anchor = h; setSel(h, e); }
+});
+// the gutter: drag over line numbers
+const gutBox = document.querySelector(".ed .gut");
+let gutDrag = false;
+gutBox.addEventListener("pointerdown", (ev) => { if (!selOn) return; gutDrag = true; gutBox.setPointerCapture(ev.pointerId); anchor = lineAt(ev.clientY); setSel(anchor, anchor); ev.preventDefault(); });
+gutBox.addEventListener("pointermove", (ev) => { if (gutDrag) setSel(anchor, lineAt(ev.clientY)); });
+gutBox.addEventListener("pointerup", () => { gutDrag = false; });
+gutBox.addEventListener("pointercancel", () => { gutDrag = false; });
+// the edits: whole lines, with an undo stack of their own
+function edit(L, a, b) {
+  undoStack.push({ v: ed.value, a: selA, b: selB }); if (undoStack.length > 100) undoStack.shift();
+  H.value("editor", L.join("\n")); queueSave(); anchor = a; fresh = true; setSel(a, b);
+}
+function reindent(block, to) {
+  const base = Math.min(...block.filter((l) => !blank(l)).map(ind), 1e9);
+  return block.map((l) => blank(l) ? "" : " ".repeat(to) + l.slice(Math.min(base, ind(l))));
+}
+selkeys.addEventListener("pointerdown", (ev) => ev.preventDefault());
+selkeys.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-sel]"); if (!b) return;
+  const L = lns(), a = selA, z = selB, cut = L.slice(a, z + 1);
+  switch (b.dataset.sel) {
+    case "up": if (a > 0) { const prev = L[a - 1]; L.splice(a - 1, z - a + 2, ...cut, prev); edit(L, a - 1, z - 1); } break;
+    case "down": if (z < L.length - 1) { const next = L[z + 1]; L.splice(a, z - a + 2, next, ...cut); edit(L, a + 1, z + 1); } break;
+    case "indent": L.splice(a, cut.length, ...cut.map((l) => blank(l) ? l : "  " + l)); edit(L, a, z); break;
+    case "outdent": L.splice(a, cut.length, ...cut.map((l) => l.replace(/^ {1,2}/, ""))); edit(L, a, z); break;
+    case "block": {
+      const e = blockEnd(L, a);
+      if (e > z) { anchor = a; setSel(a, e); }
+      else { const p = parentOf(L, a); if (p >= 0) { anchor = p; setSel(p, Math.max(z, blockEnd(L, p))); } }
+      break;
+    }
+    case "dup": L.splice(z + 1, 0, ...cut); edit(L, z + 1, z + cut.length); break;
+    case "copy": clip = cut; navigator.clipboard && navigator.clipboard.writeText(cut.join("\n")).catch(() => {}); flash(b, "Copied"); break;
+    case "cut": clip = cut; navigator.clipboard && navigator.clipboard.writeText(cut.join("\n")).catch(() => {});
+      L.splice(a, cut.length); if (!L.length) L.push(""); edit(L, Math.min(a, L.length - 1), Math.min(a, L.length - 1)); break;
+    case "del": L.splice(a, cut.length); if (!L.length) L.push(""); edit(L, Math.min(a, L.length - 1), Math.min(a, L.length - 1)); break;
+    case "paste": {
+      if (!clip) { flash(b, "Nothing cut"); break; }
+      let t = z; while (t > 0 && blank(L[t])) t--;
+      const opens = /[:=]\s*(#.*)?$/.test(L[t]) || /\b(var|let|const|type)\s*$/.test(L[t]);
+      const ins = reindent(clip, ind(L[t]) + (opens ? 2 : 0));
+      L.splice(z + 1, 0, ...ins); edit(L, z + 1, z + ins.length); break;
+    }
+    case "comment": {
+      const body = cut.filter((l) => !blank(l));
+      const on = body.length && body.every((l) => l.trim().startsWith("#"));
+      const at = Math.min(...body.map(ind), 1e9);
+      L.splice(a, cut.length, ...cut.map((l) => blank(l) ? l : on ? l.replace(/^( *)# ?/, "$1") : l.slice(0, at) + "# " + l.slice(at)));
+      edit(L, a, z); break;
+    }
+    case "undo": { const u = undoStack.pop(); if (u) { H.value("editor", u.v); queueSave(); anchor = u.a; setSel(u.a, u.b); } break; }
+    case "edit": exitSelect(true); break;
+    case "exit": exitSelect(false); break;
+  }
+});
+function flash(b, text) { const old = b.textContent; b.textContent = text; setTimeout(() => b.textContent = old, 1000); }
+document.querySelector("[data-sel-start]").addEventListener("click", () => enterSelect());
+applyUI(document.documentElement.dataset.ui || H.get("aoc-nimony/ui"));
 function placeKeys() {
   const vv = window.visualViewport; if (!vv) return;
   const hidden = window.innerHeight - vv.height - vv.offsetTop;
@@ -507,8 +745,8 @@ let searchTimer = null;
 $("std-search").addEventListener("input", (ev) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => act("search " + ev.target.value), 250); });
 // the std sources, for the browser (the worker loads its own copy)
 async function loadStd() {
-  const { unpack, gunzip } = await import("./pack.js");
-  const [buf, index] = await Promise.all([fetch("assets/src.pack.gz.b64.txt").then((r) => r.text()), fetch("assets/stdindex.json").then((r) => r.json())]);
+  const { unpack, gunzip } = await import(ROOT ? ROOT + "pack.js" : "./pack.js");
+  const [buf, index] = await Promise.all([fetch(ROOT + "assets/src.pack.gz.b64.txt").then((r) => r.text()), fetch(ROOT + "assets/stdindex.json").then((r) => r.json())]);
   const fs = { write(p, d) { std.files.set(p, d); } };
   unpack(await gunzip(Uint8Array.fromBase64 ? Uint8Array.fromBase64(buf) : Uint8Array.from(atob(buf), (c) => c.charCodeAt(0))), fs);
   for (const p of Object.keys(index.paths)) std.ready.add(p);
@@ -516,7 +754,7 @@ async function loadStd() {
 }
 // start
 const appScript = document.createElement("script");
-appScript.src = "app.js";
+appScript.src = ROOT + "app.js";
 appScript.onload = () => {
   act("boot");
   H.tab(H.get("aoc-nimony/tab") || "code");
