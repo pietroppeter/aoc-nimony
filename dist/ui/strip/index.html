@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en" data-ui="strip" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Nimony AoC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a pocket tool for a December habit: quick, exact, a little festive.
+   IDEA: an advent calendar's day door, opened every morning: the day is the frame, the code is inside.
+   PICTURE: the working editor itself, with Nimony's highlighting, under a day-door header.
+   COLOUR and TYPE: evergreen field, snow paper, cranberry for action, star gold for solved; Atkinson Hyperlegible + JetBrains Mono.
+   LAYOUT: sticky day bar on top, one panel at a time, thumb-reach tab bar at the bottom, symbol keys above the keyboard. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f2ec,#0c201b);--paper:light-dark(#ffffff,#112a24);--ink:light-dark(#14211d,#e9efe9);
+  --muted:light-dark(#5b6a64,#9fb3ab);--line:light-dark(#d9ddd5,#24443b);--field:light-dark(#0f3a30,#0a1915);
+  --on-field:#eef5f0;--accent:#c7303a;--accent-ink:#fff;--gold:#e0a92e;--good:light-dark(#1d7a45,#5fd08c);--bad:light-dark(#b3262f,#ff7b82);
+  --code-bg:light-dark(#fbfaf6,#0e231e);
+  --k:light-dark(#9b1d55,#ff8fb8);--s:light-dark(#2d6a1f,#9fdc7c);--c:light-dark(#7a8580,#6f8a80);--n:light-dark(#8a4b00,#ffc66b);
+  --t:light-dark(#1d5aa6,#8cc4ff);--f:light-dark(#6a3fb5,#cfa8ff);--p:light-dark(#86775b,#c9b892);
+  --top:calc(env(safe-area-inset-top,0px));--bot:calc(env(safe-area-inset-bottom,0px));
+  --font:"Atkinson Hyperlegible",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow-x:clip}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+/* the day door */
+.bar{position:sticky;top:0;z-index:20;background:var(--field);color:var(--on-field);padding:calc(var(--top) + 8px) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));
+  display:flex;align-items:center;gap:8px;box-shadow:0 2px 0 var(--gold)}
+.door{display:flex;align-items:center;gap:2px;flex:1}
+.door button{background:transparent;border:0;min-width:40px;min-height:44px;font-size:22px;border-radius:10px}
+.door button:active{background:rgba(255,255,255,.12)}
+.day{display:flex;flex-direction:column;line-height:1.05;padding:0 4px}
+.day b{font-size:22px;letter-spacing:.01em}
+.day small{font-size:12px;opacity:.75}
+.day small button{border:0;background:none;padding:0;min-height:0;min-width:0;font-size:12px;color:inherit;text-decoration:underline dotted}
+.runs{display:flex;gap:6px}
+.runs button{min-height:44px;border-radius:12px;padding:0 14px;font-weight:700;border:1.5px solid rgba(255,255,255,.4);background:transparent}
+.runs button.go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.runs button:disabled{opacity:.45}
+.runs .stop{background:var(--gold);color:#201600;border-color:var(--gold)}
+.load{font-size:12px;color:var(--muted);padding:4px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.load .meter{flex:1;height:4px;background:var(--line);border-radius:2px;overflow:hidden;max-width:220px}
+.load .meter i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+/* panels */
+.panel{padding:8px max(12px,env(safe-area-inset-left)) calc(84px + var(--bot)) max(12px,env(safe-area-inset-right));max-width:900px;margin:0 auto}
+/* editor */
+.ed{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);background:var(--code-bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  height:calc(100dvh - 190px - var(--top) - var(--bot));min-height:260px}
+.ed .gut,.ed pre,.ed textarea{font:14.5px/1.6 var(--mono);margin:0;padding:12px 12px 40vh;tab-size:2;white-space:pre}
+.ed .gut{color:var(--c);text-align:right;padding-right:8px;padding-left:8px;user-select:none;border-right:1px solid var(--line);overflow:hidden;min-width:3ch}
+.ed .gut div{will-change:transform}
+.ed .layer{position:relative;overflow:hidden}
+.ed pre{position:absolute;inset:0;pointer-events:none;color:var(--ink);will-change:transform}
+.ed textarea{position:absolute;inset:0;width:100%;height:100%;border:0;outline:0;resize:none;background:transparent;color:transparent;caret-color:var(--accent);
+  overflow:auto;-webkit-text-fill-color:transparent}
+.ed textarea::selection{background:color-mix(in srgb,var(--gold) 40%,transparent);-webkit-text-fill-color:transparent}
+.k{color:var(--k);font-weight:600}.s{color:var(--s)}.c{color:var(--c);font-style:italic}.n{color:var(--n)}.t{color:var(--t)}.f{color:var(--f);font-weight:600}.p{color:var(--p)}
+.edtools{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:8px 2px 0;font-size:13px;color:var(--muted)}
+.edtools button{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:36px;padding:0 10px;font-size:13px}
+/* keys above the keyboard */
+.keys{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:4px;overflow-x:auto;padding:6px 6px calc(6px + var(--bot));
+  background:var(--field);scrollbar-width:none;transform:translateY(var(--kb,0px))}
+.keys::-webkit-scrollbar{display:none}
+.keys button{flex:none;min-width:40px;min-height:40px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:var(--on-field);font:600 16px var(--mono);padding:0 8px}
+.keys button.wide{font-family:var(--font);font-size:14px}
+/* UI branches (data-ui on <html>, or the Editor picker): "strip" adds a row of whole tokens
+   above the symbol keys; "lines" adds a select mode: tap lines, drag the line numbers, tap a
+   rail to take a block, then act on the lines with the bar at the bottom. */
+.keys.two{flex-direction:column;gap:4px}
+.keys .row{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;width:100%;min-width:0}
+.keys .row::-webkit-scrollbar{display:none}
+.keys .strip button{background:rgba(255,255,255,.22);font:600 15px var(--mono);min-height:38px}
+.keys .strip button.kw{color:var(--gold)}
+.keys .strip button.std::after{content:"·std";font:400 10px var(--font);opacity:.6;margin-left:3px}
+.keys .strip:empty::before{content:"suggestions appear here as you type";color:var(--on-field);opacity:.5;font:13px var(--font);padding:10px 6px}
+.uisel{display:flex;gap:6px;align-items:center}
+.uisel label{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.edtools{flex-wrap:wrap}
+.uisel select{font:inherit;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;min-height:36px;padding:0 6px}
+.sel-layer{position:absolute;inset:0;pointer-events:none;z-index:2}
+.sel-layer > div{position:absolute;left:0;top:0;right:0;will-change:transform}
+.sel-layer .band{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--gold) 28%,transparent);box-shadow:inset 3px 0 0 var(--gold)}
+.sel-layer .rail{position:absolute;width:22px;pointer-events:auto;cursor:pointer}
+.sel-layer .rail::before{content:"";position:absolute;left:8px;top:4px;bottom:4px;width:3px;border-radius:2px;background:color-mix(in srgb,var(--accent) 55%,transparent)}
+.sel-layer .rail.on::before{background:var(--accent)}
+.ed.selmode{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 50%,transparent)}
+.ed.selmode .gut{touch-action:none;cursor:ns-resize;background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.ed.selmode textarea{caret-color:transparent}
+body.selecting .tabs{display:none}
+.selkeys{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:4px;overflow-x:auto;padding:6px 6px calc(6px + var(--bot));background:var(--field);scrollbar-width:none}
+.selkeys::-webkit-scrollbar{display:none}
+.selkeys button{flex:none;min-width:44px;min-height:44px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:var(--on-field);font:600 15px var(--font);padding:0 9px}
+.selkeys button.go{background:var(--gold);color:#201600}
+.selkeys .info{flex:none;align-self:center;color:var(--on-field);opacity:.75;font:12px var(--font);padding:0 4px;min-width:5.5em}
+/* inputs */
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.card h2{font-size:18px;margin:0 0 2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font-weight:400;font-size:13px;color:var(--muted)}
+.card p.hint{margin:0 0 8px;color:var(--muted);font-size:14px}
+.card textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);font:13.5px/1.45 var(--mono);padding:10px;white-space:pre;overflow:auto;resize:vertical}
+.exp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.exp label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.exp input{font:16px var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);min-height:44px}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* output */
+.status{font-weight:700;font-size:18px;margin:10px 0}
+.status small{font-weight:400;font-size:13px;color:var(--muted);display:block}
+.status.ok{color:var(--good)}.status.bad{color:var(--bad)}.status.run{color:var(--muted)}
+.answers{display:grid;gap:8px;margin:8px 0 14px}
+.ans{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:10px 12px}
+.ans.good{border-left-color:var(--gold)}.ans.wrong{border-left-color:var(--bad)}
+.ans .part{color:var(--muted);font-size:14px}
+.ans b{font:600 clamp(20px,6vw,28px) var(--mono);overflow-wrap:anywhere}
+.ans .tick{grid-column:2;color:var(--good);font-size:14px}.ans .cross{grid-column:2;color:var(--bad);font-size:14px}
+.ans .copy{grid-row:1/span 2;grid-column:3;border:1px solid var(--line);background:transparent;border-radius:10px;min-height:40px;padding:0 12px}
+h3.sub{font-size:13px;text-transform:none;color:var(--muted);margin:16px 2px 6px;font-weight:700}
+pre.stdout,pre.source,pre.mini,pre.sig{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;font:13px/1.5 var(--mono);margin:6px 0}
+pre.stdout{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow-y:auto}
+.errors{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}
+.errors li{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:13px/1.45 var(--mono);overflow-wrap:anywhere}
+.errors li.err{border-left:5px solid var(--bad)}.errors li.trace{opacity:.75}
+.loc{border:0;background:var(--accent);color:#fff;border-radius:8px;padding:2px 8px;font:700 12px var(--font);min-height:28px;margin-right:4px}
+.empty{color:var(--muted)}
+button.inline{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:2px 8px}
+/* std browser */
+.search{position:sticky;top:calc(60px + var(--top));z-index:5;background:var(--bg);padding:6px 0}
+.search input{width:100%;font:16px var(--font);padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-height:46px}
+#std-title{font-size:20px;margin:8px 2px}
+.mods{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.mods button{border:1px solid var(--line);background:var(--paper);border-radius:999px;min-height:40px;padding:0 12px;font:14px var(--mono)}
+.mods.ready button{border-color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+.mods.guides button{font-family:var(--font);font-weight:700}
+.crumbs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+.crumbs button{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;padding:0 12px}
+details.sym{background:var(--paper);border:1px solid var(--line);border-radius:10px;margin:6px 0;padding:0 10px}
+details.sym summary{min-height:44px;display:flex;align-items:center;gap:8px;font:600 14px var(--mono);cursor:pointer;overflow-wrap:anywhere}
+details.sym[open]{padding-bottom:10px}
+.kind{font:400 11px var(--font);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;flex:none}
+.srcbtn{border:0;background:none;color:var(--t);text-decoration:underline;padding:6px 0;min-height:36px;font-size:14px}
+.results{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.results button{width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;padding:6px 10px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.results b{font-family:var(--mono)}.results .rsig{flex-basis:100%;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.results small{color:var(--muted);margin-left:auto}
+.moddoc,.guide{font-size:15.5px}
+.moddoc p,.guide p{margin:6px 0}
+code{font-family:var(--mono);font-size:.92em;overflow-wrap:anywhere}
+pre code{overflow-wrap:normal}
+pre.source .ln{display:block}pre.source .ln i{display:inline-block;width:4ch;color:var(--c);font-style:normal;user-select:none}
+pre.source .ln.at{background:color-mix(in srgb,var(--gold) 25%,transparent)}
+.toc{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+.toc ol{margin:6px 0 0;padding-left:20px;columns:2 200px}
+.guide h2,.guide h3,.guide h4{line-height:1.2;margin:18px 0 6px}
+.guide h2 a,.guide h3 a,.guide h4 a{text-decoration:none}
+/* tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--paper);border-top:1px solid var(--line);padding-bottom:var(--bot)}
+.tabs button{border:0;background:none;min-height:56px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted)}
+.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button[aria-current=true]{color:var(--accent);font-weight:700}
+body.typing .tabs{display:none}
+/* the report */
+main{font-size:16.5px;max-width:720px;margin:0 auto}
+main h1{font-size:clamp(30px,8vw,44px);line-height:1.05;margin:14px 0 8px;text-wrap:balance}
+main h2{font-size:24px;line-height:1.15;margin:28px 0 8px}
+main h2 a{text-decoration:none}
+main .lede{font-size:18px;color:var(--muted)}
+main table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}
+main th,main td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+main td.num,main th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+main pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;font:13px/1.5 var(--mono)}
+.flow{display:grid;gap:6px;margin:12px 0}
+.flow div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.flow b{font-family:var(--mono);color:var(--accent)}
+.flow span{font-size:14px;color:var(--muted)}
+.flow div.out{border-color:var(--gold)}
+/* the puzzle text */
+.runs button.pz{padding:0 10px;font-weight:400}
+.puzzle{position:sticky;top:calc(60px + var(--top));z-index:15;background:var(--paper);border-bottom:2px solid var(--gold);max-height:52dvh;overflow:auto;
+  padding:8px max(14px,env(safe-area-inset-left)) 12px;box-shadow:0 6px 12px rgba(0,0,0,.12);overscroll-behavior:contain}
+.puzzle .ptop{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.puzzle .ptop span{color:var(--good)}
+.aoc{font-size:16px;line-height:1.55;max-width:70ch;overflow-wrap:anywhere}
+.aoc h2{font-size:18px;margin:14px 0 6px;line-height:1.25}
+.aoc p{margin:8px 0}
+.aoc ul{padding-left:20px;margin:6px 0}.aoc li{margin:3px 0}
+.aoc code{font:13.5px var(--mono);background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:0 3px}
+.aoc pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;overflow-x:auto;margin:8px 0 2px;font:13px/1.45 var(--mono)}
+.aoc pre code{background:none;border:0;padding:0;font:inherit;overflow-wrap:normal}
+.aoc em{font-style:normal;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--gold) 28%,transparent);border-radius:3px;padding:0 1px}
+.aoc code em{background:color-mix(in srgb,var(--gold) 40%,transparent)}
+.aoc em.star{color:var(--gold);background:none}
+.aoc .useex{display:block;margin:0 0 10px auto;border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:34px;padding:0 10px;font-size:13px}
+.aoc-setup ol{padding-left:20px}.aoc-setup li{margin:6px 0}
+.aoc-setup .bm{font-weight:700;border:1px dashed var(--gold);border-radius:8px;padding:2px 8px;text-decoration:none}
+/* examples and their results */
+.exrow{margin:8px 0 0}
+#examples + .card{margin-top:10px}
+h3.case{font-size:16px;margin:18px 2px 4px;display:flex;gap:8px;align-items:baseline}
+h3.case .tick{color:var(--good)}h3.case .cross{color:var(--bad)}
+details.out summary{font-size:13px;color:var(--muted);font-weight:700;margin:8px 2px 4px;cursor:pointer;min-height:32px}
+/* sharing */
+.edtools .share{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.shared-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 8px}
+.shared-head b{font-size:18px}
+.shared-head small{display:block;color:var(--muted);font-size:13px}
+.shared-acts,.sheet-acts{display:flex;flex-wrap:wrap;gap:6px}
+.shared-acts button,.sheet-acts button,.composer button{border:1px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;padding:0 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+pre.ro{background:var(--code-bg);border:1px solid var(--line);border-radius:14px;padding:8px 0;margin:0;font:13.5px/1.6 var(--mono);overflow-x:auto}
+pre.ro code{display:block;min-width:max-content}
+pre.ro .ln{display:flex;white-space:pre}
+pre.ro .ln.noted{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+pre.ro .lnum{flex:none;width:4.5ch;border:0;background:none;color:var(--c);text-align:right;padding:0 8px 0 0;font:inherit;min-height:0;position:sticky;left:0;background:var(--code-bg)}
+pre.ro .ln.noted .lnum{color:var(--accent);font-weight:600}
+pre.ro .note,pre.ro .composer{white-space:normal;font:14.5px/1.45 var(--font);margin:4px 10px 6px 5ch;padding:8px 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--gold);max-width:60ch;position:sticky;left:0}
+pre.ro .note .del{float:right;border:0;background:none;color:var(--muted);font-size:18px;min-height:0;padding:0 4px}
+pre.ro .composer textarea{width:100%;font:16px/1.4 var(--font);border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--code-bg);color:var(--ink);margin:6px 0}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet-card{background:var(--paper);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left)) calc(16px + var(--bot));box-shadow:0 -4px 20px rgba(0,0,0,.2)}
+.sheet-card h2{margin:0 0 4px;font-size:20px}
+.sheet-card .hint{color:var(--muted);font-size:14.5px;margin:0 0 10px}
+.name{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--muted);margin:6px 0}
+.name input,.sheet-card .url{font:16px var(--font);padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg);color:var(--ink);min-height:44px;width:100%}
+.sheet-card .url{font:13px var(--mono);margin-bottom:10px}
+p.bad{color:var(--bad);margin:4px 0;font-size:14px}p.bad:empty{display:none}
+
+/* the colours and fonts the review mode uses, for a page that has none of its own (a plain nimib
+   page): `:where` weighs nothing, so a page's own tokens (tabelline's, on :root) win */
+:where(html) { --paper: #fffdf8; --ink: #1f1f1f; --surface: #f6f3ec; --line: #c9c4ba; --shade: #e7e2d8;
+  --muted: #6b675f; --secondary: #6aa9d6; --secondary-soft: #d6e8f5; --primary-text: #8a3550;
+  --neutral-1: #ece8df; --font: system-ui, sans-serif; --mono: ui-monospace, monospace; }
+/* the review mode (review.nim, nbReview): a Review button, then marks on the text, a bar at
+   the bottom, the comment's sheet at the top, export and history */
+.rv-only { display: none; }
+body.rv-on .rv-only { display: block; }
+.rv-bar[hidden], .rv-panel[hidden] { display: none; }
+.rv-enter { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .8rem 0 1.4rem; color: var(--muted); font-size: .92rem; }
+.rv-enter .rv-version { font-weight: 700; color: var(--ink); }
+.rv-toggle { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 0;
+  min-height: 44px; padding: 0 .8rem; cursor: pointer; }
+.rv-toggle[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 -3px 0 var(--secondary); }
+body.rv-on { padding-bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px)); }
+mark.rv-mark { background: var(--secondary-soft); color: inherit; box-shadow: 0 2px 0 var(--secondary); cursor: pointer; }
+mark.rv-mark.rv-current { background: var(--secondary); }
+.rv-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; align-items: center; gap: .3rem;
+  justify-content: center; padding: .45rem max(.5rem, env(safe-area-inset-right, 0px)) calc(.45rem + env(safe-area-inset-bottom, 0px)) max(.5rem, env(safe-area-inset-left, 0px));
+  background: var(--surface); border-top: 3px solid var(--ink); font: 400 15px/1.2 var(--font); }
+.rv-bar button, .rv-sheet button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+  border-radius: 0; min-height: 44px; min-width: 44px; padding: 0 .7rem; cursor: pointer; white-space: nowrap; }
+.rv-bar button { padding: 0 .55rem; }
+.rv-bar button[data-do="delete"] { color: var(--primary-text); }
+.rv-bar button:disabled { color: var(--muted); border-color: var(--shade); cursor: default; }
+.rv-bar button[data-do="prev"], .rv-bar button[data-do="next"] { font-size: 1.4rem; padding: 0; }
+.rv-bar .rv-count { min-width: 3.2rem; text-align: center; color: var(--muted); font-size: .85rem; }
+.rv-bar .rv-add, .rv-sheet .rv-save { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 700; }
+.rv-bar .rv-add.rv-selected { background: var(--secondary); color: var(--ink); border-color: var(--ink); }
+dialog.rv-sheet { width: 100%; max-width: 40rem; margin: 0 auto auto; padding: 1rem max(1rem, env(safe-area-inset-right, 0px)) 1rem max(1rem, env(safe-area-inset-left, 0px));
+  border: 0; border-bottom: 3px solid var(--ink); background: var(--surface); color: var(--ink); font: 400 16px/1.45 var(--font);
+  max-height: 90vh; overflow-y: auto; }
+dialog.rv-sheet::backdrop { background: color-mix(in oklab, var(--ink) 30%, transparent); }
+.rv-sheet .rv-where { margin: 0 0 .4rem; font-weight: 700; }
+.rv-sheet textarea { display: block; width: 100%; margin-top: .2rem; font: 16px/1.4 var(--font); color: var(--ink);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 0; padding: .5rem; }
+.rv-export textarea { font: 16px/1.45 var(--mono); white-space: pre-wrap; }   /* 16px: a phone zooms on smaller fields */
+.rv-sheet .rv-actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+.rv-sheet .rv-left { margin-right: auto; }
+.rv-sheet .rv-danger { color: var(--primary-text); }
+/* the comment's sheet: at the top, small, not modal: the bar and the page stay in reach */
+.rv-panel { position: fixed; top: 0; left: 0; right: 0; z-index: 60; max-width: 40rem; margin: 0 auto;
+  padding: .5rem max(.6rem, env(safe-area-inset-right, 0px)) .6rem max(.6rem, env(safe-area-inset-left, 0px));
+  background: var(--surface); border-bottom: 3px solid var(--ink); color: var(--ink); font: 400 16px/1.45 var(--font);
+  animation: rv-down .2s ease-out; }
+.rv-panel .rv-whole { margin: 0 0 .3rem; color: var(--muted); font-size: .85rem; }
+.rv-panel .rv-note { margin: 0; }
+.rv-panel .rv-thumbs { margin-top: .45rem; }
+.rv-panel button { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 0; cursor: pointer; }
+/* history: one line per version */
+.rv-versions { list-style: none; margin: 0 0 .8rem; padding: 0; }
+.rv-versions li { display: flex; align-items: center; gap: .5rem; min-height: 48px; border-bottom: 1px solid var(--shade); }
+.rv-versions a { color: var(--ink); }
+.rv-versions .rv-date { flex: 1; color: var(--muted); font-size: .9rem; }
+.rv-versions .rv-n { font-size: .85rem; }
+/* a screenshot, as large as the screen allows */
+dialog.rv-zoom { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; margin: 0; padding: 0; border: 0; background: transparent; }
+dialog.rv-zoom[open] { display: flex; align-items: center; justify-content: center; }
+dialog.rv-zoom::backdrop { background: color-mix(in oklab, var(--ink) 88%, transparent); }
+dialog.rv-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; }
+dialog.rv-zoom button { position: fixed; top: max(.5rem, env(safe-area-inset-top, 0px)); right: .5rem; min-width: 44px; min-height: 44px;
+  font-size: 1.5rem; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 0; }
+.rv-thumb img, .rv-shot img { cursor: zoom-in; }
+dialog.rv-sheet[open] { animation: rv-down .2s ease-out; }
+@keyframes rv-down { from { transform: translateY(-100%); } }
+/* the note: an editable box, so a phone offers to paste a screenshot in it */
+.rv-note { min-height: 3.2rem; max-height: 9rem; overflow-y: auto; padding: .5rem; font: 16px/1.4 var(--font);
+  background: var(--paper); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-note:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.rv-note:focus { outline: 2px solid var(--secondary); outline-offset: -1px; }
+.rv-thumbs { display: flex; flex-wrap: wrap; gap: .5rem; }
+.rv-thumb { position: relative; }
+.rv-thumb img { display: block; height: 4.5rem; width: auto; border: 1px solid var(--line); }
+.rv-thumb button { position: absolute; top: 0; right: 0; min-height: 32px; min-width: 32px; padding: 0; font-size: 1.1rem; }
+/* the export: each screenshot with its own Copy */
+.rv-shotlist { display: flex; flex-direction: column; gap: .35rem; margin: 0 0 .6rem; }
+.rv-shot { display: flex; align-items: center; gap: .5rem; font-size: .85rem; color: var(--muted); }
+.rv-shot img { height: 2.75rem; width: auto; border: 1px solid var(--line); }
+.rv-shot span { flex: 1; overflow-wrap: anywhere; }
+/* the strip of versions of the older versions of the post Review mode (nbVersions) */
+.versioni { margin: 1rem 0 1.4rem; font-size: .92rem; }
+.versioni ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.versioni li { border: 1px solid var(--line); background: var(--surface); }
+.versioni li > a, .versioni li > .voce { display: flex; align-items: center; min-height: 44px; padding: 0 .7rem; color: var(--ink); text-decoration: none; }
+.versioni li > a:hover b { text-decoration: underline; }
+.versioni li[aria-current] { border-color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+.versioni .titolo { font-weight: 700; margin-right: .5rem; }
+.versioni li span span, .versioni li a span { color: var(--muted); margin-left: .35rem; }
+/* moving between versions: a short slide, the bar stays where it is */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: versione-out .22s ease-in both; }
+::view-transition-new(root) { animation: versione-in .26s ease-out both; }
+@keyframes versione-out { to { opacity: 0; transform: translateX(-1.5rem); } }
+@keyframes versione-in { from { opacity: 0; transform: translateX(1.5rem); } }
+.rv-bar { view-transition-name: rv-bar; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){main table{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="door">
+    <button data-act="day -1" aria-label="Previous day">‹</button>
+    <div class="day"><b id="day-label">Day 1</b><small><button data-act="year -1" aria-label="Previous year">‹</button> <span id="year-label">2026</span> <button data-act="year 1" aria-label="Next year">›</button></small></div>
+    <button data-act="day 1" aria-label="Next day">›</button>
+  </div>
+  <div class="runs" id="runs">
+    <button data-act="puzzle" id="btn-puzzle" class="pz">Puzzle</button>
+    <button data-act="test" id="btn-test" disabled>Test</button>
+    <button data-act="input" class="go" id="btn-input" disabled>Input</button>
+  </div>
+  <div class="runs" id="stop" hidden><button class="stop" data-stop>Stop</button></div>
+</header>
+<section class="puzzle" id="puzzle" hidden><div id="puzzle-body"></div></section>
+<div class="load"><span id="load-state">Loading the Nimony toolchain…</span><span class="meter"><i id="meter"></i></span></div>
+
+<section class="panel" id="tab-code">
+  <div id="view" hidden></div>
+  <div id="editor-area">
+  <div class="ed">
+    <div class="gut"><div id="gut">1</div></div>
+    <div class="layer"><pre id="hl" aria-hidden="true"></pre><div class="sel-layer" id="sel-layer" hidden><div id="sel-in"></div></div><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
+  </div>
+  <div class="edtools"><span class="uisel"><button data-sel-start hidden>Select</button><label>Editor <select id="ui-pick" aria-label="Editor UI"><option value="">classic</option><option value="lines">lines</option><option value="strip">strip</option><option value="lines strip">lines + strip</option></select></label></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  </div>
+</section>
+<div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-body" role="dialog" aria-modal="true"></div></div>
+
+<section class="panel" id="tab-input" hidden>
+  <div id="examples"></div>
+  <div class="card">
+    <h2>Puzzle input <small id="st-input">empty</small></h2>
+    <p class="hint">Your personal input from adventofcode.com. <b>Input</b> runs with it. It stays in this browser.</p>
+    <textarea id="in-input" spellcheck="false" wrap="off" data-save aria-label="Puzzle input"></textarea>
+    <div class="exp"><label>Accepted part 1<input id="ans1" data-save inputmode="numeric" autocomplete="off"></label><label>Accepted part 2<input id="ans2" data-save inputmode="numeric" autocomplete="off"></label></div>
+  </div>
+</section>
+
+<section class="panel" id="tab-out" hidden><div id="output"></div></section>
+
+<section class="panel" id="tab-std" hidden>
+  <div class="search"><input id="std-search" type="search" placeholder="Search std: split, Table, parseInt…" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+  <h2 id="std-title">Standard library</h2>
+  <div id="std-body"><p class="empty">Loading the std sources…</p></div>
+</section>
+
+<section class="panel" id="tab-about" hidden>
+<main>
+<h1 id="about-top">Nimony in your pocket, for Advent of Code</h1>
+<p class="lede">This app compiles Nimony to WebAssembly inside your browser. There is no server and no C compiler: Nimony's own compiler tools, compiled to wasm by Nimony, run in a worker next to the page.</p>
+<p>Source, patches and build scripts: <a href="https://github.com/pietroppeter/aoc-nimony">github.com/pietroppeter/aoc-nimony</a> (MIT).</p>
+<p class="rv-enter"><span class="rv-version">Version 1 · 1 December 2026</span></p>
+<div id="review" hidden data-page="nimony-aoc" data-version="1" data-title="Nimony AoC" data-source="nimony-aoc/src" data-versions=""></div>
+
+<nav class="toc" id="about-toc"><b>Contents</b><ol>
+<li><a href="#use" data-act="jump use">Using it</a></li>
+<li><a href="#c-free" data-act="jump c-free">Do we need a C compiler? No</a></li>
+<li><a href="#pipeline" data-act="jump pipeline">The pipeline in the worker</a></li>
+<li><a href="#selfhost" data-act="jump selfhost">Getting Nimony's tools into wasm</a></li>
+<li><a href="#numbers" data-act="jump numbers">Sizes and timings</a></li>
+<li><a href="#split" data-act="jump split">What is Nimony and what is JavaScript</a></li>
+<li><a href="#limits" data-act="jump limits">Limits and bugs found</a></li>
+<li><a href="#next" data-act="jump next">Next steps</a></li>
+</ol></nav>
+
+<h2 id="use"><a href="#about-toc" data-act="jump about-toc">Using it</a></h2>
+<p>Pick the day with the arrows at the top. In <b>Input</b>, paste the puzzle's example and the answers it should give (add more examples if the puzzle has several), then your personal puzzle input. Write your solution in <b>Code</b> and tap <b>Test</b> (every example, each checked against its own answers) or <b>Input</b> (your puzzle input). Your program always reads the chosen text as <code>input.txt</code>; <code>example.txt</code> and <code>puzzle.txt</code> are there too.</p>
+<p><b>Puzzle</b>, before Test, opens the day's text under the header, restyled to read on a phone. It arrives with a bookmark you tap on the adventofcode.com page (the panel shows how to add it): the bookmark sends the puzzle text and, when you are logged in, your puzzle input, straight to this page and nowhere else. Each example block in the text has a <b>Use as example</b> button. A page cannot restyle or read adventofcode.com in a frame, which is why the text is brought in rather than embedded.</p>
+<p>The output view shows each <code>Part N: value</code> line as a card, checks it against the expected answer, and has a Copy button for pasting into adventofcode.com. A compile error links to its line in the editor. Code, inputs and answers are saved per day in this browser.</p>
+<p><b>Share</b> under the editor makes a link with your code and your name, compressed into the URL; inputs and answers never leave your browser. The person who opens it sees your code read only and can run it on their own input, <b>fork</b> it into their own day, or tap a line number to leave a note or a question. <b>Send notes</b> makes a new link with the code and the whole discussion, to send back, or copies it as Markdown.</p>
+<p><code>import std/aoc</code> gives <code>lines()</code>, <code>blocks()</code>, <code>grid()</code>, <code>ints(s)</code>, <code>ints64(s)</code>, <code>answer(part, value)</code> and <code>run(solve)</code>. The <b>Std</b> tab browses and searches Nimony's standard library as it is in this build, with its docs and source, plus the language manual and a short "Nimony for AoC" guide.</p>
+
+<h2 id="c-free"><a href="#about-toc" data-act="jump about-toc">Do we need a C compiler? No</a></h2>
+<p>The project you linked, <a href="https://github.com/benagastov/Nim-WASM-Compiler">benagastov/Nim-WASM-Compiler</a>, runs Nim 2.2.4 in the browser and then needs a real C toolchain there: Nim emits C, <code>clang.wasm</code> (LLVM 8, 31 MB) compiles it and <code>lld.wasm</code> (19 MB) links it, with a 9 MB C sysroot and 11 MB of Nim. About 70 MB before your first run.</p>
+<p>Nimony does not need any of that. Besides its C backend and its native backend (arkham + nifasm, no C, no libc), it has a <b>web backend</b>, <code>jorogumo</code>, in the <a href="https://github.com/nim-lang/nativenif">nim-lang/nativenif</a> repository: it turns Nimony's mid-level IR (Leng, the <code>.c.nif</code> files) straight into a wasm module, or into JavaScript. <code>nimony w hello.nim</code> gives a 23 KB <code>.wasm</code> with no C anywhere. So the question became: can Nimony's own tools run in a browser? They can.</p>
+
+<h2 id="pipeline"><a href="#about-toc" data-act="jump about-toc">The pipeline in the worker</a></h2>
+<p>When you tap Test, the worker replays the build plan <code>nimony w</code> would run, one tool at a time, each a wasm module:</p>
+<div class="flow">
+<div><b>nifler2</b><span>parses <code>main.nim</code> into <code>main.p.nif</code> · 171 KB</span></div>
+<div><b>nimsem</b><span>semantic check against the precompiled std, <code>main.s.nif</code> · 1.0 MB</span></div>
+<div><b>shoggoth c</b><span>hexer: lowering, destructors, closures, <code>main.x.nif</code> · 830 KB</span></div>
+<div><b>shoggoth dl/de</b><span>dead code elimination over your module and the std modules it reaches, <code>.c.nif</code></span></div>
+<div><b>jorogumo w</b><span>Leng to wasm, the whole program in one module · 272 KB</span></div>
+<div class="out"><b>main.wasm</b><span>runs in its own worker, so <b>Stop</b> can end an endless loop</span></div>
+</div>
+<p>Sizes are gzipped; the artifact host serves no <code>.gz</code>, so they travel as base64 text, a third larger. The standard library comes precompiled: the semchecked <code>.s.nif</code>, their indexes and the lowered <code>.x.nif</code> for 40 modules (everything an AoC solution usually imports, plus <code>std/aoc</code>), 2.2 MB, and the std sources for import resolution and the Std tab, 0.9 MB.</p>
+
+<h2 id="selfhost"><a href="#about-toc" data-act="jump about-toc">Getting Nimony's tools into wasm</a></h2>
+<p>The four tools are compiled by Nimony itself, with its own wasm backend:</p>
+<pre><code>nimony w -d:linux -d:posix -d:nimNoLibc src/nimony/nimsem.nim
+jorogumo w --host-imports …        # relink: syscalls become wasm imports</code></pre>
+<p>The defines make the standard library believe it runs on raw-syscall Linux, so its file code (<code>open</code>, <code>read</code>, <code>stat</code>, <code>getdents64</code>, <code>rename</code>…) compiles unchanged. A small JavaScript "kernel" answers those syscalls over an in-memory file system holding the std, your code and the intermediate NIF files. It took a handful of patches, none of them deep:</p>
+<table class="stack"><thead><tr><th>Where</th><th>Change</th><th>Why</th></tr></thead><tbody>
+<tr><td>jorogumo codegen</td><td>with <code>--host-imports</code>, every syscall except write/exit becomes an <code>env</code> import</td><td>they trapped before: wasm had only <code>nim_write</code> and <code>nim_exit</code></td></tr>
+<tr><td>jorogumo wasm renderer</td><td>export the entry as <code>nim_main(argc, argv, envp)</code></td><td><code>_start</code> passes zeros, the tools need their arguments</td></tr>
+<tr><td>std memfiles</td><td>a wasm arm that reads the file into the heap</td><td>the NIF reader maps files; there is no mmap</td></tr>
+<tr><td>std osalloc, linux types, cpuinfo, errorcodes</td><td>keep the wasm page allocator; give wasm32 the i386 ABI arm; one CPU; posix errno values</td><td>pretending to be Linux must not pull in mmap or a missing layout</td></tr>
+<tr><td>std system</td><td><code>contains</code>, <code>..</code> and <code>..&lt;</code> for <code>int</code> mixed with <code>int64</code></td><td>on wasm32 <code>int</code> is 32 bits; the compiler mixes them where they coincide on 64-bit hosts</td></tr>
+<tr><td>compiler (4 lines)</td><td>explicit <code>int()</code> conversions, an initialised <code>result</code>, the version constant</td><td>the same 32-bit mismatches, and one compile-time call that needs a host sub-compile</td></tr>
+</tbody></table>
+
+<h2 id="numbers"><a href="#about-toc" data-act="jump about-toc">Sizes and timings</a></h2>
+<table><thead><tr><th>What</th><th class="num">This app</th><th class="num">clang route</th></tr></thead><tbody>
+<tr><td>Download before the first run</td><td class="num">7.3 MB (5.4 MB gzip, sent as base64 text)</td><td class="num">≈ 70 MB</td></tr>
+<tr><td>Toolchain ready after download</td><td class="num">≈ 0.3 s</td><td class="num">n/a</td></tr>
+<tr><td>Compile day 1 (headless Chromium, laptop-class CPU)</td><td class="num">0.9 to 1.2 s</td><td class="num">n/a</td></tr>
+<tr><td>A compile error (stops after nimsem)</td><td class="num">≈ 0.1 s</td><td class="num">n/a</td></tr>
+<tr><td>Size of the compiled day 1 program</td><td class="num">51 KB</td><td class="num">n/a</td></tr>
+</tbody></table>
+<p>Most of a compile is dead code elimination: one <code>shoggoth de</code> run per reachable std module. A phone will be slower than these numbers; I have not measured one yet.</p>
+
+<h2 id="split"><a href="#about-toc" data-act="jump about-toc">What is Nimony and what is JavaScript</a></h2>
+<ul>
+<li><b>Nimony</b>: the four compiler tools; <code>std/aoc</code>; and the app itself, <code>app.nim</code> (750 lines, compiled with <code>nimony j --browser</code>): every view, the Nim highlighter, the std outline and search, the Markdown guides, the answer checks.</li>
+<li><b>JavaScript</b>, the host: the syscall kernel (150 lines), the build plan (45), the workers (80), the pack reader (20), and the page glue for editor keys, storage and workers (≈ 170). The kernel has to be JavaScript: it is what a wasm module calls out to.</li>
+</ul>
+
+<h2 id="limits"><a href="#about-toc" data-act="jump about-toc">Limits and bugs found</a></h2>
+<ul>
+<li><code>int</code> is 32 bits on Nimony's wasm target. AoC answers often are not: use <code>int64</code>.</li>
+<li>Only the 40 precompiled std modules can be imported, and a solution is one file. Importing a second file of yours needs the per-module build graph, which nifmake does; it is not run in the browser yet.</li>
+<li>No macro plugins: they are host programs that Nimony compiles and runs natively.</li>
+<li><b>Bug:</b> tools built with <code>-d:release</code> for wasm get every command line argument 3 bytes short (<code>--portablePaths</code> arrives as <code>--portablePa</code>); the C backend is fine. The app's tools are built without <code>-d:release</code>. Worth a minimal repro for nativenif.</li>
+<li><b>Bug:</b> on <code>--os:standalone</code>, importing some std modules (<code>parsecsv</code>, <code>strtabs</code>) fails in <code>errorcodes_posix</code> with "unsynchronized access to global variable"; mapping standalone to the Linux errno table avoids it.</li>
+<li>Puzzle inputs are pasted by hand: the page cannot fetch adventofcode.com (it needs your session cookie, and the artifact viewer blocks other hosts).</li>
+<li>Saving uses <code>localStorage</code>; inside the claude.ai viewer it may be unavailable, and then nothing is kept between visits.</li>
+</ul>
+
+<h2 id="next"><a href="#about-toc" data-act="jump about-toc">Next steps</a></h2>
+<ul>
+<li>Time it on your phone, then cut the dead code elimination step: one wasm instance for all the <code>de</code> runs, or precomputed liveness for std.</li>
+<li>Upstream the two jorogumo patches and a proper wasm arm in std, so <code>nimony w</code> can build the toolchain without the Linux pretence.</li>
+<li>Make the GitHub Pages version installable and usable offline.</li>
+<li>Multi-file solutions by running nifmake's plan, and a shared <code>utils.nim</code> across days.</li>
+</ul>
+
+</main>
+</section>
+
+<nav class="keys" id="keys" hidden>
+  <div class="row strip" id="strip" hidden></div><div class="row" id="symkeys">
+  <button data-key="select" class="wide" hidden>Select</button><button data-key="indent" class="wide" aria-label="Indent">⇥</button><button data-key="outdent" class="wide" aria-label="Outdent">⇤</button>
+  <button data-key="left" class="wide" aria-label="Cursor left">←</button><button data-key="right" class="wide" aria-label="Cursor right">→</button>
+  <button data-ins="()">( )</button><button data-ins="[]">[ ]</button><button data-ins="{}">{ }</button><button data-ins='""'>" "</button><button data-ins="''">' '</button>
+  <button data-ins=":">:</button><button data-ins="=">=</button><button data-ins=".">.</button><button data-ins=",">,</button><button data-ins="#">#</button>
+  <button data-ins="+">+</button><button data-ins="-">-</button><button data-ins="*">*</button><button data-ins="/">/</button><button data-ins="<">&lt;</button><button data-ins=">">&gt;</button>
+  <button data-ins="&amp;">&amp;</button><button data-ins="|">|</button><button data-ins="$">$</button><button data-ins="@">@</button><button data-ins="_">_</button><button data-ins="..&lt;">..&lt;</button>
+  <button data-key="undo" class="wide" aria-label="Undo">↶</button><button data-key="done" class="wide">Done</button>
+  </div>
+</nav>
+<nav class="selkeys" id="selkeys" hidden aria-label="Selected lines">
+  <span class="info" id="sel-info"></span>
+  <button data-sel="up" aria-label="Move up">▲</button><button data-sel="down" aria-label="Move down">▼</button>
+  <button data-sel="outdent" aria-label="Outdent">⇤</button><button data-sel="indent" aria-label="Indent">⇥</button>
+  <button data-sel="block" aria-label="Grow to the enclosing block">▣ block</button>
+  <button data-sel="dup">Dup</button><button data-sel="cut">Cut</button><button data-sel="copy">Copy</button><button data-sel="paste">Paste ↓</button>
+  <button data-sel="comment">#</button><button data-sel="del" aria-label="Delete lines">⌫</button>
+  <button data-sel="undo" aria-label="Undo">↶</button>
+  <button data-sel="edit" class="go">✎ Type</button><button data-sel="exit">Done</button>
+</nav>
+
+<nav class="tabs" aria-label="Views">
+  <button data-act="tab code" data-tab="code" aria-current="true"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Code</button>
+  <button data-act="tab input" data-tab="input"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>Input</button>
+  <button data-act="tab out" data-tab="out"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Output</button>
+  <button data-act="tab std" data-tab="std"><svg viewBox="0 0 24 24"><path d="M4 5c3-1 5-1 8 1 3-2 5-2 8-1v14c-3-1-5-1-8 1-3-2-5-2-8-1zM12 6v14"/></svg>Std</button>
+  <button data-act="tab about" data-tab="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>About</button>
+</nav>
+
+<script>
+const SIZES = {"cache.pack.gz.b64.txt": 2954896, "shoggoth.wasm.gz.b64.txt": 1106348, "src.pack.gz.b64.txt": 1243608, "jorogumo.wasm.gz.b64.txt": 362788, "nifler2.wasm.gz.b64.txt": 228580, "nimsem.wasm.gz.b64.txt": 1381628};
+{
+const $ = (id) => document.getElementById(id);
+// a UI branch page lives at ui/<name>/ and finds the app's files two folders up
+const ROOT = document.documentElement.dataset.root || "";
+const ed = $("editor"), hl = $("hl"), gut = $("gut");
+const std = { files: new Map(), ready: new Set() };
+let compiler = null, runner = null, runId = 0, compileTimer = null;
+const H = window.H = {
+  arg: "",
+  get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  html(id, h) { const e = $(id); if (e) e.innerHTML = h; },
+  text(id, s) { const e = $(id); if (e) e.textContent = s; },
+  value(id, s) { const e = $(id); if (e) e.value = s; if (id === "editor") syncEditor(); },
+  getValue(id) { const e = $(id); return e ? e.value : ""; },
+  tab(name) {
+    for (const s of document.querySelectorAll("section.panel")) s.hidden = s.id !== "tab-" + name;
+    for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === name);
+    window.scrollTo(0, 0); H.set("aoc-nimony/tab", name);
+  },
+  pending: { html: "", input: "" },
+  preText(k) { const e = document.querySelectorAll("#puzzle-body .aoc pre")[k]; return e ? e.textContent : ""; },
+  decoratePuzzle() {
+    document.querySelectorAll("#puzzle-body .aoc pre").forEach((pre, k) => {
+      const b = document.createElement("button"); b.className = "useex"; b.dataset.act = "useexample " + k; b.textContent = "Use as example";
+      pre.after(b);
+    });
+  },
+  show(id, on) { const e = $(id); if (e) e.hidden = !on; },
+  // share links: the payload text, deflated, base64url, after #s=
+  share(text) {
+    packShare(text).then((b) => act("shared " + shareBase() + "#s=" + b), (e) => act("badlink Could not make the link: " + e.message));
+  },
+  clearHash() { if (location.hash) history.replaceState(null, "", location.pathname + location.search); },
+  scrollTo(id) { requestAnimationFrame(() => { const e = $(id); if (e) e.scrollIntoView({ block: "start" }); }); },
+  stdList() {
+    const out = []; for (const p of std.files.keys()) if (p.endsWith(".nim")) out.push(p + "\t" + (std.ready.has(p) ? "1" : "0"));
+    return out.sort().join("\n");
+  },
+  stdSrc(p) { const b = std.files.get(p); return b ? new TextDecoder().decode(b) : ""; },
+  gotoLine(line, col) {
+    const lines = ed.value.split("\n"); let off = 0;
+    for (let i = 0; i < Math.min(line - 1, lines.length); i++) off += lines[i].length + 1;
+    off += Math.max(0, col - 1);
+    ed.focus({ preventScroll: true }); ed.setSelectionRange(off, off);
+    const lh = parseFloat(getComputedStyle(ed).lineHeight) || 23;
+    ed.scrollTop = Math.max(0, (line - 4) * lh);
+  },
+  // compile once, then run the program on each input in turn (`ids`: the textareas, space separated)
+  run(code, ids, mode) {
+    const id = ++runId; setRunning(true);
+    const inputs = ids.split(" ").map((i) => H.getValue(i));
+    const finish = () => { setRunning(false); act("finished"); };
+    compiler.onmessage = (e) => {
+      const m = e.data; if (m.id !== id) return;
+      if (m.type === "compileError") { act("compileError " + m.ms + " " + (m.tool || "driver") + " " + m.text); setRunning(false); return; }
+      if (m.type !== "compiled") return;
+      act("compiled " + m.ms);
+      const next = (k) => {
+        if (k >= inputs.length || id !== runId) { if (id === runId) finish(); return; }
+        act("case " + k);
+        runner = new Worker(ROOT + "worker.js", { type: "module" });
+        runner.onmessage = (r) => {
+          const x = r.data;
+          if (x.type === "out") act("out " + x.text);
+          else if (x.type === "done") { act("done " + x.code + " " + x.ms + " " + (x.stderr || "")); runner.terminate(); runner = null; next(k + 1); }
+        };
+        runner.onerror = (err) => { act("done -1 0 " + (err.message || "worker error")); runner = null; next(k + 1); };
+        runner.postMessage({ type: "run", id, wasm: m.wasm, files: { "input.txt": inputs[k], "example.txt": H.getValue("in-example"), "puzzle.txt": H.getValue("in-input") } }, []);
+      };
+      next(0);
+    };
+    compiler.postMessage({ type: "compile", id, code });
+  },
+};
+function shareBase() {
+  return /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname) ? location.origin + location.pathname : "https://pietroppeter.github.io/aoc-nimony/";
+}
+async function packShare(text) {
+  const z = new Blob([new TextEncoder().encode(text)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  const b = new Uint8Array(await new Response(z).arrayBuffer());
+  let bin = ""; for (const x of b) bin += String.fromCharCode(x);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function unpackShare(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+}
+// the puzzle text from adventofcode.com: only plain text markup survives, links point back to AoC
+function sanitizeAoc(html) {
+  const keep = new Set(["ARTICLE", "H2", "P", "EM", "CODE", "PRE", "UL", "OL", "LI", "A", "SPAN", "BR", "HR", "B", "I", "STRONG"]);
+  const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+  const walk = (el) => {
+    for (const c of [...el.children]) {
+      if (!keep.has(c.tagName)) {
+        if (["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "FORM", "INPUT", "BUTTON", "SVG", "IMG", "TEMPLATE"].includes(c.tagName)) { c.remove(); continue; }
+        walk(c); c.replaceWith(...c.childNodes); continue;
+      }
+      for (const a of [...c.attributes]) {
+        const ok = (c.tagName === "A" && a.name === "href") || (a.name === "title") || (c.tagName === "EM" && a.name === "class" && a.value === "star");
+        if (!ok) c.removeAttribute(a.name);
+      }
+      if (c.tagName === "A") {
+        let u; try { u = new URL(c.getAttribute("href") || "", "https://adventofcode.com/"); } catch (e) { u = null; }
+        if (!u || !/^https?:$/.test(u.protocol)) c.removeAttribute("href"); else { c.href = u.href; c.target = "_blank"; c.rel = "noopener"; }
+      }
+      walk(c);
+    }
+  };
+  const root = doc.body.firstChild; walk(root);
+  for (const a of root.querySelectorAll("article")) a.replaceWith(...a.childNodes);
+  return root.innerHTML;
+}
+function openHash() {
+  const p = location.hash.match(/^#aoc=([A-Za-z0-9_-]+)/);
+  if (p) {
+    unpackShare(p[1]).then((t) => {
+      const o = JSON.parse(t);
+      H.pending = { html: sanitizeAoc(String(o.html || "")), input: String(o.input || "") };
+      H.clearHash(); act("aoc " + (o.y | 0) + " " + (o.d | 0));
+    }, () => act("badlink The puzzle import was cut short; try the bookmark again."));
+    return;
+  }
+  const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/); if (!m) return;
+  unpackShare(m[1]).then((t) => act("view " + t), () => act("badlink It may have been cut when copied."));
+}
+window.addEventListener("hashchange", openHash);
+function act(s) { H.arg = s; try { window.NIF && NIF.act(); } catch (e) { console.error(e); } }
+function setRunning(on) { $("runs").hidden = on; $("stop").hidden = !on; }
+function startCompiler() {
+  compiler = new Worker(ROOT + "worker.js", { type: "module" });
+  compiler.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "progress") {
+      $("meter").style.width = (100 * m.bytes / m.total).toFixed(1) + "%";
+      act("loading Loading Nimony: " + (m.bytes / 1048576).toFixed(1) + " of " + (m.total / 1048576).toFixed(1) + " MB");
+    } else if (m.type === "ready") {
+      $("meter").parentNode.hidden = true; $("btn-test").disabled = false; $("btn-input").disabled = false; act("ready " + m.ms);
+    } else if (m.type === "fatal") act("loading Could not start Nimony: " + m.text);
+  };
+  compiler.onerror = (e) => act("loading Could not start the worker: " + (e.message || "blocked"));
+  compiler.postMessage({ type: "init", sizes: SIZES });
+}
+$("stop").addEventListener("click", () => {
+  if (runner) { runner.terminate(); runner = null; }
+  else { compiler.terminate(); startCompiler(); }
+  runId++; setRunning(false); act("stopped");
+});
+// the editor: highlighting layer, gutter, keys
+let hlQueued = false;
+function syncScroll() {
+  hl.style.transform = `translate(${-ed.scrollLeft}px, ${-ed.scrollTop}px)`;
+  gut.style.transform = `translateY(${-ed.scrollTop}px)`;
+}
+function syncEditor() {
+  if (hlQueued) return; hlQueued = true;
+  requestAnimationFrame(() => {
+    hlQueued = false; act("hl");
+    const n = ed.value.split("\n").length; let g = ""; for (let i = 1; i <= n; i++) g += i + "\n"; gut.textContent = g;
+    syncScroll();
+  });
+}
+let saveTimer = null;
+function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => act("save"), 400); }
+ed.addEventListener("input", () => { syncEditor(); queueSave(); });
+ed.addEventListener("scroll", syncScroll);
+function insert(text) { ed.focus(); if (!document.execCommand("insertText", false, text)) ed.setRangeText(text, ed.selectionStart, ed.selectionEnd, "end"); syncEditor(); queueSave(); }
+function lineStart(pos) { return ed.value.lastIndexOf("\n", pos - 1) + 1; }
+function shiftLines(dir) {
+  const s = ed.selectionStart, e = ed.selectionEnd, a = lineStart(s);
+  const block = ed.value.slice(a, e); const lines = block.split("\n");
+  const out = lines.map((l) => dir > 0 ? "  " + l : l.replace(/^ {1,2}/, "")).join("\n");
+  ed.focus(); ed.setSelectionRange(a, e); insert(out);
+  if (s === e) { const p = Math.max(a, s + (dir > 0 ? 2 : -(lines[0].length - lines[0].replace(/^ {1,2}/, "").length))); ed.setSelectionRange(p, p); }
+}
+ed.addEventListener("keydown", (ev) => {
+  if (ev.key === "Tab") { ev.preventDefault(); if (ev.shiftKey) shiftLines(-1); else if (ed.selectionStart !== ed.selectionEnd) shiftLines(1); else insert("  "); }
+  else if (ev.key === "Enter" && !ev.isComposing) {
+    if ((ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); act("test"); return; }
+    ev.preventDefault();
+    const a = lineStart(ed.selectionStart); const line = ed.value.slice(a, ed.selectionStart);
+    let ind = line.match(/^ */)[0]; if (/[:=]\s*$|\b(var|let|const|type)\s*$/.test(line)) ind += "  ";
+    insert("\n" + ind);
+  }
+});
+const keys = $("keys");
+ed.addEventListener("focus", () => { if (ed.readOnly) return; keys.hidden = false; document.body.classList.add("typing"); placeKeys(); });
+ed.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== ed) { keys.hidden = true; document.body.classList.remove("typing"); } }, 150));
+keys.addEventListener("pointerdown", (ev) => ev.preventDefault());
+keys.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.tok !== undefined) { takeToken(b); return; }
+  if (b.dataset.key === "select") { enterSelect(); return; }
+  if (b.dataset.ins !== undefined) {
+    const t = b.dataset.ins; const pair = t.length === 2 && "()[]{}\"\"''".includes(t);
+    insert(pair ? t : t); if (pair) { const p = ed.selectionStart - 1; ed.setSelectionRange(p, p); }
+  } else if (b.dataset.key === "indent") shiftLines(1);
+  else if (b.dataset.key === "outdent") shiftLines(-1);
+  else if (b.dataset.key === "left") { const p = Math.max(0, ed.selectionStart - 1); ed.setSelectionRange(p, p); }
+  else if (b.dataset.key === "right") { const p = Math.min(ed.value.length, ed.selectionEnd + 1); ed.setSelectionRange(p, p); }
+  else if (b.dataset.key === "undo") { ed.focus(); document.execCommand("undo"); syncEditor(); }
+  else if (b.dataset.key === "done") ed.blur();
+});
+
+// ---- UI branches -------------------------------------------------------------------------
+// The active set comes from the page (ui/<name>/index.html sets data-ui) or the Editor picker.
+let UI = new Set();
+const uiPick = $("ui-pick");
+function applyUI(v) {
+  UI = new Set(String(v || "").split(" ").filter(Boolean));
+  uiPick.value = [...UI].sort().join(" ");
+  keys.classList.toggle("two", UI.has("strip"));
+  $("strip").hidden = !UI.has("strip");
+  document.querySelector('[data-key="select"]').hidden = !UI.has("lines");
+  document.querySelector("[data-sel-start]").hidden = !UI.has("lines");
+  if (!UI.has("lines") && selOn) exitSelect();
+  if (UI.has("strip")) queueSuggest();
+}
+uiPick.addEventListener("change", () => { H.set("aoc-nimony/ui", uiPick.value); applyUI(uiPick.value); });
+
+// ---- strip: whole tokens, computed on the Nimony side (act "suggest <caret>") -----------------
+let suggestTimer = null;
+function queueSuggest() {
+  if (!UI.has("strip")) return;
+  clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(() => act("suggest " + ed.selectionStart), 120);
+}
+ed.addEventListener("input", queueSuggest);
+ed.addEventListener("keyup", queueSuggest);
+ed.addEventListener("click", queueSuggest);
+ed.addEventListener("focus", queueSuggest);
+function takeToken(b) {
+  const del = +b.dataset.del || 0, back = +b.dataset.back || 0;
+  const p = ed.selectionStart;
+  ed.setSelectionRange(Math.max(0, p - del), ed.selectionEnd);
+  insert(b.dataset.tok);
+  if (back) { const q = ed.selectionStart - back; ed.setSelectionRange(q, q); }
+  queueSuggest();
+}
+
+// ---- lines: a select mode over whole lines -------------------------------------------------
+// The textarea turns read-only (no keyboard). A tap selects a line, a tap on another line
+// extends to it, a drag on the line numbers selects a range, a rail beside a block takes the
+// block (again: its parent). The bar moves, indents, copies, pastes and comments the lines.
+let selOn = false, selA = 0, selB = 0, anchor = 0, clip = null, fresh = true;
+const undoStack = [];
+const selLayer = $("sel-layer"), selIn = $("sel-in"), selkeys = $("selkeys"), edBox = document.querySelector(".ed");
+function metrics() {
+  const cs = getComputedStyle(ed);
+  if (!metrics.cw) {
+    const m = document.createElement("span"); m.style.font = cs.font; m.style.position = "absolute"; m.style.visibility = "hidden";
+    m.textContent = "x".repeat(40); document.body.appendChild(m); metrics.cw = m.getBoundingClientRect().width / 40; m.remove();
+  }
+  return { lh: parseFloat(cs.lineHeight), top: parseFloat(cs.paddingTop), left: parseFloat(cs.paddingLeft), cw: metrics.cw };
+}
+const lns = () => ed.value.split("\n");
+const blank = (l) => l.trim() === "";
+const ind = (l) => l.match(/^ */)[0].length;
+function blockEnd(L, h) {
+  let last = h;
+  for (let k = h + 1; k < L.length; k++) {
+    if (blank(L[k])) continue;
+    if (ind(L[k]) <= ind(L[h])) break;
+    last = k;
+  }
+  return last;
+}
+function parentOf(L, h) {
+  for (let i = h - 1; i >= 0; i--) if (!blank(L[i]) && ind(L[i]) < ind(L[h])) return i;
+  return -1;
+}
+function lineAt(clientY) {
+  const r = ed.getBoundingClientRect(), m = metrics();
+  const n = lns().length;
+  return Math.max(0, Math.min(n - 1, Math.floor((clientY - r.top + ed.scrollTop - m.top) / m.lh)));
+}
+function setSel(a, b) {
+  const n = lns().length;
+  selA = Math.max(0, Math.min(a, b, n - 1)); selB = Math.min(n - 1, Math.max(a, b));
+  drawSel();
+}
+function drawSel() {
+  if (!selOn) return;
+  const L = lns(), m = metrics();
+  let h = `<div class="band" style="top:${m.top + selA * m.lh}px;height:${(selB - selA + 1) * m.lh}px"></div>`;
+  for (let i = 0; i < L.length; i++) {
+    if (blank(L[i])) continue;
+    const e = blockEnd(L, i);
+    if (e === i) continue;
+    const on = i === selA && e === selB ? " on" : "";
+    h += `<div class="rail${on}" data-rail="${i}" style="left:${Math.max(0, m.left + ind(L[i]) * m.cw - 9)}px;top:${m.top + (i + 1) * m.lh}px;height:${(e - i) * m.lh}px"></div>`;
+  }
+  selIn.innerHTML = h;
+  syncSelScroll();
+  const k = selB - selA + 1;
+  $("sel-info").textContent = k === 1 ? `line ${selA + 1}` : `lines ${selA + 1}–${selB + 1}`;
+}
+function syncSelScroll() { selIn.style.transform = `translate(${-ed.scrollLeft}px, ${-ed.scrollTop}px)`; }
+ed.addEventListener("scroll", () => { if (selOn) syncSelScroll(); });
+function enterSelect() {
+  if (!UI.has("lines")) return;
+  const line = ed.value.slice(0, ed.selectionStart).split("\n").length - 1;
+  const endLine = ed.value.slice(0, ed.selectionEnd).split("\n").length - 1;
+  selOn = true; ed.readOnly = true; ed.setAttribute("inputmode", "none"); ed.blur();
+  edBox.classList.add("selmode"); selLayer.hidden = false; selkeys.hidden = false; keys.hidden = true;
+  document.body.classList.add("selecting"); document.body.classList.remove("typing");
+  anchor = line; fresh = true; setSel(line, endLine);
+}
+function exitSelect(type) {
+  selOn = false; ed.readOnly = false; ed.removeAttribute("inputmode");
+  edBox.classList.remove("selmode"); selLayer.hidden = true; selkeys.hidden = true; selIn.innerHTML = "";
+  document.body.classList.remove("selecting");
+  if (type) {
+    const L = lns(); let p = 0; for (let i = 0; i < selB; i++) p += L[i].length + 1; p += L[selB].length;
+    ed.focus(); ed.setSelectionRange(p, p);
+  }
+}
+// taps on the code: a short touch that did not scroll
+let tap = null;
+ed.addEventListener("pointerdown", (ev) => { if (selOn) tap = { y: ev.clientY, x: ev.clientX, t: Date.now(), st: ed.scrollTop }; });
+ed.addEventListener("pointerup", (ev) => {
+  if (!selOn || !tap) return;
+  const moved = Math.abs(ev.clientY - tap.y) + Math.abs(ev.clientX - tap.x) > 10 || ed.scrollTop !== tap.st;
+  tap = null; if (moved) return;
+  ev.preventDefault();
+  const l = lineAt(ev.clientY);
+  if (!fresh && selA === selB && l !== selA) setSel(anchor, l);   // second tap: extend from the first
+  else { anchor = l; setSel(l, l); }                              // first tap, or a tap after a range: start there
+  fresh = false;
+  ed.setSelectionRange(0, 0);
+});
+// rails
+selLayer.addEventListener("click", (ev) => {
+  const r = ev.target.closest("[data-rail]"); if (!r) return;
+  const L = lns(); const h = +r.dataset.rail; const e = blockEnd(L, h);
+  if (selA === h && selB === e) { const p = parentOf(L, h); if (p >= 0) { anchor = p; setSel(p, blockEnd(L, p)); } }
+  else { anchor = h; setSel(h, e); }
+});
+// the gutter: drag over line numbers
+const gutBox = document.querySelector(".ed .gut");
+let gutDrag = false;
+gutBox.addEventListener("pointerdown", (ev) => { if (!selOn) return; gutDrag = true; gutBox.setPointerCapture(ev.pointerId); anchor = lineAt(ev.clientY); setSel(anchor, anchor); ev.preventDefault(); });
+gutBox.addEventListener("pointermove", (ev) => { if (gutDrag) setSel(anchor, lineAt(ev.clientY)); });
+gutBox.addEventListener("pointerup", () => { gutDrag = false; });
+gutBox.addEventListener("pointercancel", () => { gutDrag = false; });
+// the edits: whole lines, with an undo stack of their own
+function edit(L, a, b) {
+  undoStack.push({ v: ed.value, a: selA, b: selB }); if (undoStack.length > 100) undoStack.shift();
+  H.value("editor", L.join("\n")); queueSave(); anchor = a; fresh = true; setSel(a, b);
+}
+function reindent(block, to) {
+  const base = Math.min(...block.filter((l) => !blank(l)).map(ind), 1e9);
+  return block.map((l) => blank(l) ? "" : " ".repeat(to) + l.slice(Math.min(base, ind(l))));
+}
+selkeys.addEventListener("pointerdown", (ev) => ev.preventDefault());
+selkeys.addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-sel]"); if (!b) return;
+  const L = lns(), a = selA, z = selB, cut = L.slice(a, z + 1);
+  switch (b.dataset.sel) {
+    case "up": if (a > 0) { const prev = L[a - 1]; L.splice(a - 1, z - a + 2, ...cut, prev); edit(L, a - 1, z - 1); } break;
+    case "down": if (z < L.length - 1) { const next = L[z + 1]; L.splice(a, z - a + 2, next, ...cut); edit(L, a + 1, z + 1); } break;
+    case "indent": L.splice(a, cut.length, ...cut.map((l) => blank(l) ? l : "  " + l)); edit(L, a, z); break;
+    case "outdent": L.splice(a, cut.length, ...cut.map((l) => l.replace(/^ {1,2}/, ""))); edit(L, a, z); break;
+    case "block": {
+      const e = blockEnd(L, a);
+      if (e > z) { anchor = a; setSel(a, e); }
+      else { const p = parentOf(L, a); if (p >= 0) { anchor = p; setSel(p, Math.max(z, blockEnd(L, p))); } }
+      break;
+    }
+    case "dup": L.splice(z + 1, 0, ...cut); edit(L, z + 1, z + cut.length); break;
+    case "copy": clip = cut; navigator.clipboard && navigator.clipboard.writeText(cut.join("\n")).catch(() => {}); flash(b, "Copied"); break;
+    case "cut": clip = cut; navigator.clipboard && navigator.clipboard.writeText(cut.join("\n")).catch(() => {});
+      L.splice(a, cut.length); if (!L.length) L.push(""); edit(L, Math.min(a, L.length - 1), Math.min(a, L.length - 1)); break;
+    case "del": L.splice(a, cut.length); if (!L.length) L.push(""); edit(L, Math.min(a, L.length - 1), Math.min(a, L.length - 1)); break;
+    case "paste": {
+      if (!clip) { flash(b, "Nothing cut"); break; }
+      let t = z; while (t > 0 && blank(L[t])) t--;
+      const opens = /[:=]\s*(#.*)?$/.test(L[t]) || /\b(var|let|const|type)\s*$/.test(L[t]);
+      const ins = reindent(clip, ind(L[t]) + (opens ? 2 : 0));
+      L.splice(z + 1, 0, ...ins); edit(L, z + 1, z + ins.length); break;
+    }
+    case "comment": {
+      const body = cut.filter((l) => !blank(l));
+      const on = body.length && body.every((l) => l.trim().startsWith("#"));
+      const at = Math.min(...body.map(ind), 1e9);
+      L.splice(a, cut.length, ...cut.map((l) => blank(l) ? l : on ? l.replace(/^( *)# ?/, "$1") : l.slice(0, at) + "# " + l.slice(at)));
+      edit(L, a, z); break;
+    }
+    case "undo": { const u = undoStack.pop(); if (u) { H.value("editor", u.v); queueSave(); anchor = u.a; setSel(u.a, u.b); } break; }
+    case "edit": exitSelect(true); break;
+    case "exit": exitSelect(false); break;
+  }
+});
+function flash(b, text) { const old = b.textContent; b.textContent = text; setTimeout(() => b.textContent = old, 1000); }
+document.querySelector("[data-sel-start]").addEventListener("click", () => enterSelect());
+applyUI(document.documentElement.dataset.ui || H.get("aoc-nimony/ui"));
+function placeKeys() {
+  const vv = window.visualViewport; if (!vv) return;
+  const hidden = window.innerHeight - vv.height - vv.offsetTop;
+  keys.style.setProperty("--kb", (-Math.max(0, hidden)) + "px");
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", placeKeys); visualViewport.addEventListener("scroll", placeKeys); }
+// every other button: data-act goes to the Nimony side
+document.addEventListener("click", (ev) => {
+  if (ev.target.id === "sheet") { act("closesheet"); return; }
+  const b = ev.target.closest("[data-act],[data-copy],[data-copy-editor],[data-share-url]"); if (!b) return;
+  if (b.dataset.shareUrl !== undefined) {
+    const url = b.dataset.shareUrl;
+    if (navigator.share) navigator.share({ title: "Nimony AoC", url }).catch(() => {});
+    else (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => b.textContent = "Link copied", () => {});
+    return;
+  }
+  if (b.dataset.copy !== undefined || b.dataset.copyEditor !== undefined) {
+    const text = b.dataset.copy !== undefined ? b.dataset.copy : ed.value;
+    const old = b.textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => b.textContent = "Copied", () => b.textContent = "Select and copy");
+    setTimeout(() => b.textContent = old, 1400); return;
+  }
+  if (b.tagName === "A") ev.preventDefault();
+  act(b.dataset.act);
+});
+// inputs to keep: the example cards are re-rendered, so listen on the document
+document.addEventListener("input", (ev) => { if (ev.target.matches && ev.target.matches("[data-save]")) queueSave(); });
+let searchTimer = null;
+$("std-search").addEventListener("input", (ev) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => act("search " + ev.target.value), 250); });
+// the std sources, for the browser (the worker loads its own copy)
+async function loadStd() {
+  const { unpack, gunzip } = await import(ROOT ? ROOT + "pack.js" : "./pack.js");
+  const [buf, index] = await Promise.all([fetch(ROOT + "assets/src.pack.gz.b64.txt").then((r) => r.text()), fetch(ROOT + "assets/stdindex.json").then((r) => r.json())]);
+  const fs = { write(p, d) { std.files.set(p, d); } };
+  unpack(await gunzip(Uint8Array.fromBase64 ? Uint8Array.fromBase64(buf) : Uint8Array.from(atob(buf), (c) => c.charCodeAt(0))), fs);
+  for (const p of Object.keys(index.paths)) std.ready.add(p);
+  act("stdhome");
+}
+// start
+const appScript = document.createElement("script");
+appScript.src = ROOT + "app.js";
+appScript.onload = () => {
+  act("boot");
+  H.tab(H.get("aoc-nimony/tab") || "code");
+  openHash();
+  loadStd().catch((e) => H.html("std-body", "<p class='empty'>Could not load the std sources: " + String(e.message).replace(/</g, "&lt;") + "</p>"));
+};
+window.addEventListener("error", (e) => { if (String(e.message).includes("nim_exit")) e.preventDefault(); });
+document.body.appendChild(appScript);
+startCompiler();
+}
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+// Review mode for a nimib page: open it with the Review button, select text, comment on it, keep
+// the comments in this browser, export them as Markdown with a YAML block for a coding agent.
+// No dependencies. The page gives its settings on
+// <div id="review" data-page data-version data-title data-source data-versions>.
+// Each part is between `// part:` lines, which the devlog post "Review mode" shows one by one.
+(function () {
+  var cfg = document.getElementById('review');
+  var root = document.querySelector('main');
+  if (!cfg || !root) return;
+  var page = cfg.dataset;
+
+  // part: anchor
+  // A comment points at the text it quotes, with a few words around it (as a W3C text quote
+  // selector does), and the heading it is under. Not at an element: the page is rebuilt from its
+  // source, and the text is what stays. The text of the page is its text nodes, in order.
+  var CONTEXT = 32;
+  var BLOCKS = 'p, li, h1, h2, h3, h4, pre, td, th, caption, blockquote, summary, dt, dd, div, nav';
+  function textIndex() {
+    // a line break between blocks, so the words around a quote read "page Select", not "pageSelect"
+    var nodes = [], text = '', last = null;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        var p = n.parentNode.closest('script, style, #review');
+        return p ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    for (var n = walker.nextNode(); n; n = walker.nextNode()) {
+      var block = n.parentNode.closest(BLOCKS);
+      if (nodes.length && block !== last) text += '\n';
+      last = block;
+      nodes.push({ node: n, start: text.length });
+      text += n.data;
+    }
+    return { nodes: nodes, text: text };
+  }
+  function pointToIndex(idx, container, offset) {
+    if (container.nodeType === 3) {
+      for (var i = 0; i < idx.nodes.length; i++)
+        if (idx.nodes[i].node === container) return idx.nodes[i].start + offset;
+    }
+    var at = document.createRange();
+    at.setStart(container, offset);
+    for (var j = 0; j < idx.nodes.length; j++)   // the first text node after the point
+      if (at.comparePoint(idx.nodes[j].node, 0) >= 0) return idx.nodes[j].start;
+    return idx.text.length;
+  }
+  function sectionOf(node) {
+    var found = { title: '', id: '' };
+    root.querySelectorAll('h1, h2, h3').forEach(function (h) {
+      if (h.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)
+        found = { title: h.textContent.trim(), id: h.id || '' };
+    });
+    return found;
+  }
+  function describe(range) {
+    var idx = textIndex();
+    var s = pointToIndex(idx, range.startContainer, range.startOffset);
+    var e = pointToIndex(idx, range.endContainer, range.endOffset);
+    var quote = idx.text.slice(s, e);
+    if (!quote.trim()) return null;
+    return { quote: quote, prefix: idx.text.slice(Math.max(0, s - CONTEXT), s),
+             suffix: idx.text.slice(e, e + CONTEXT), section: sectionOf(range.startContainer) };
+  }
+  function locate(note, idx) {
+    // every place the quote is, scored by how much of its context matches; the best wins
+    var best = null, bestScore = -1;
+    for (var at = idx.text.indexOf(note.quote); at >= 0; at = idx.text.indexOf(note.quote, at + 1)) {
+      var before = idx.text.slice(Math.max(0, at - note.prefix.length), at);
+      var after = idx.text.slice(at + note.quote.length, at + note.quote.length + note.suffix.length);
+      var score = common(before, note.prefix, true) + common(after, note.suffix, false);
+      if (score > bestScore) { best = at; bestScore = score; }
+    }
+    return best === null ? null : { start: best, end: best + note.quote.length };
+  }
+  function common(a, b, fromEnd) {
+    var n = 0;
+    while (n < a.length && n < b.length &&
+           (fromEnd ? a[a.length - 1 - n] === b[b.length - 1 - n] : a[n] === b[n])) n++;
+    return n;
+  }
+
+  // part: mark
+  // A located comment is drawn with <mark> around each piece of text it covers (a quote can
+  // cross a link or a paragraph). Marks only wrap text, so the text of the page stays the same.
+  function mark(note) {
+    if (!note.quote) return;   // a comment on the whole page has nothing to mark
+    var idx = textIndex(), at = locate(note, idx);
+    note.found = !!at;
+    if (!at) return;
+    idx.nodes.forEach(function (n) {
+      var a = Math.max(at.start, n.start) - n.start;
+      var b = Math.min(at.end, n.start + n.node.data.length) - n.start;
+      if (b <= a || !n.node.data.slice(a, b).trim()) return;
+      if (n.node.parentNode.closest('table') && !n.node.parentNode.closest('td, th, caption')) return;
+      var t = n.node;
+      if (b < t.data.length) t.splitText(b);
+      if (a > 0) t = t.splitText(a);
+      var m = document.createElement('mark');
+      m.className = 'rv-mark';
+      m.dataset.id = note.id;
+      t.parentNode.replaceChild(m, t);
+      m.appendChild(t);
+    });
+  }
+  function unmarkAll() {
+    root.querySelectorAll('mark.rv-mark').forEach(function (m) {
+      var p = m.parentNode;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+      p.normalize();
+    });
+  }
+  function drawAll() {
+    unmarkAll();
+    notes.forEach(mark);
+    var idx = textIndex();
+    function place(note) {   // the page's order: a comment on the whole page first, one not found last
+      if (!note.quote) return -1;
+      var m = root.querySelector('mark.rv-mark[data-id="' + note.id + '"]');
+      return m ? pointToIndex(idx, m.firstChild, 0) : Infinity;
+    }
+    notes.sort(function (a, b) { return place(a) - place(b); });
+  }
+
+  // part: store
+  // The comments of a page live in this browser's localStorage, one key per page and version,
+  // so a new version starts with no comments and the old ones stay with the version they are on.
+  // Whether the review mode is open is kept too, so a page opens the way it was left.
+  var PREFIX = 'nimib-review:', KEY = PREFIX + page.page + '@v' + page.version;
+  var MODE = 'nimib-review-mode:' + page.page;
+  function read(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; }
+  }
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(notes.map(function (n) {
+        return { id: n.id, kind: n.kind, quote: n.quote, prefix: n.prefix, suffix: n.suffix,
+                 section: n.section, text: n.text, replacement: n.replacement, at: n.at, images: n.images };
+      })));
+      full = false;
+    } catch (e) { full = true; }   // the browser's storage is full: screenshots take the most
+  }
+  function remember(on) {
+    try { if (on) localStorage.setItem(MODE, '1'); else localStorage.removeItem(MODE); } catch (e) {}
+  }
+  var notes = read(KEY);
+  var current = -1, full = false, on = false;
+
+  // part: mode
+  // Reading is the default: no bar, no marks, nothing of the review mode but one button, Review,
+  // beside the version (in `.rv-enter`, or under the title). It opens the review mode, and closes
+  // it. Blocks that only matter while reviewing (`.rv-only`) show only then.
+  var slot = document.querySelector('.rv-enter');
+  if (!slot) {
+    slot = document.createElement('p');
+    slot.className = 'rv-enter';
+    var after = root.querySelector('.lede') || root.querySelector('h1');
+    if (after) after.insertAdjacentElement('afterend', slot); else root.prepend(slot);
+  }
+  var toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'rv-toggle';
+  slot.appendChild(toggle);
+  toggle.addEventListener('click', function () { setMode(!on); });
+  function setMode(open) {
+    on = open;
+    remember(on);
+    document.body.classList.toggle('rv-on', on);
+    toggle.textContent = on ? 'Close review' : '✎ Review';
+    toggle.setAttribute('aria-pressed', on ? 'true' : 'false');
+    bar.hidden = !on;
+    if (on) drawAll(); else { leave(); unmarkAll(); pending = null; }
+    show();
+  }
+
+  // part: bar
+  // While reviewing, a bar stays at the bottom of the screen, where a thumb reaches on a phone:
+  // the previous and next comment and which one this is, delete it, a new one (*Page note* when
+  // nothing is selected, a note on the whole page; *Comment ✓* on the words selected), and
+  // export. A selection is kept as soon as it is made, because tapping a button can clear it.
+  var bar = document.createElement('div');
+  bar.className = 'rv-bar';
+  bar.hidden = true;
+  bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-label', 'Review mode');
+  bar.innerHTML =
+    '<button type="button" data-do="prev" aria-label="Previous comment">‹</button>' +
+    '<span class="rv-count" aria-live="polite"></span>' +
+    '<button type="button" data-do="next" aria-label="Next comment">›</button>' +
+    '<button type="button" data-do="delete" aria-label="Delete this comment">Delete</button>' +
+    '<button type="button" data-do="add" class="rv-add">Page note</button>' +
+    '<button type="button" data-do="export">Export</button>';
+  document.body.appendChild(bar);
+  var pending = null;
+  document.addEventListener('selectionchange', function () {
+    if (!on) return;
+    var sel = document.getSelection();
+    if (sel.rangeCount && !sel.isCollapsed && root.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      pending = describe(sel.getRangeAt(0));
+    } else {
+      setTimeout(function () { if (document.getSelection().isCollapsed) { pending = null; show(); } }, 400);
+    }
+    show();
+  });
+  bar.addEventListener('pointerdown', function (e) { e.preventDefault(); });   // keep the selection
+  bar.addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    var act = b.dataset.do;
+    if (act === 'prev' || act === 'next') step(act === 'next' ? 1 : -1);
+    if (act === 'delete' && notes[current]) remove(notes[current]);
+    if (act === 'add') add();
+    if (act === 'export') openExport();
+  });
+  root.addEventListener('click', function (e) {   // a tap on marked words opens them, anywhere else closes
+    if (!on || !document.getSelection().isCollapsed) return;
+    var m = e.target.closest('mark.rv-mark');
+    if (m) {
+      var n = notes.find(function (x) { return x.id === m.dataset.id; });
+      if (n) select(n);
+    } else if (current >= 0 && !e.target.closest('a, button')) leave();
+  });
+  function show() {
+    var c = bar.querySelector('.rv-count');
+    c.textContent = full ? 'storage full: export'
+                  : notes.length ? (current >= 0 ? (current + 1) + '/' : '') + notes.length : 'none';
+    bar.querySelector('[data-do="prev"]').disabled = !notes.length;
+    bar.querySelector('[data-do="next"]').disabled = !notes.length;
+    bar.querySelector('[data-do="delete"]').disabled = current < 0;
+    var add = bar.querySelector('.rv-add');
+    add.textContent = pending ? 'Comment ✓' : 'Page note';   // says what it will do: on the words, or on the page
+    add.classList.toggle('rv-selected', !!pending);
+    add.setAttribute('aria-label', pending ? 'Comment on the selected text' : 'Comment on the whole page');
+  }
+
+  // part: sheet
+  // The comment that ‹ and › stop on is open in a sheet at the top of the screen: there is no
+  // Edit, no Save and no Cancel. What is typed is kept as it is typed; ‹ and › keep working and
+  // take the sheet to the next comment; a tap on the page closes it. A comment left empty is
+  // dropped. The sheet is small, so the words it is about stay in view under it, marked. There
+  // are no kinds: to replace the words, the note says so ("Replace with: ..."), or "Remove". A
+  // screenshot is pasted in the note, like text: the note is an editable box, so a phone offers
+  // to paste an image there. While the sheet is open the page may not zoom.
+  var viewport = document.querySelector('meta[name="viewport"]');
+  var looseViewport = viewport ? viewport.content : '';
+  function noZoom(yes) {
+    if (viewport) viewport.content = yes ? looseViewport + ', maximum-scale=1' : looseViewport;
+  }
+  var sheet = document.createElement('div');
+  sheet.className = 'rv-panel';
+  sheet.hidden = true;
+  sheet.innerHTML =
+    '<p class="rv-whole">On the whole page</p>' +
+    '<div class="rv-note" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Comment"' +
+    ' data-placeholder="What should change, and why. To replace the words: Replace with: and the new text; ' +
+    'to drop them: Remove. Paste a screenshot here too."></div>' +
+    '<div class="rv-thumbs"></div>';
+  document.body.appendChild(sheet);
+  var noteBox = sheet.querySelector('.rv-note');
+  function add() {
+    var n = Object.assign({ text: '', quote: '', prefix: '', suffix: '', section: { title: '', id: '' } }, pending || {});
+    n.id = 'c' + Date.now().toString(36);
+    n.at = new Date().toISOString();
+    notes.push(n);
+    document.getSelection().removeAllRanges();
+    pending = null;
+    select(n);
+    noteBox.focus();
+  }
+  function select(n) {
+    var was = notes[current];
+    if (was && was !== n) drop(was);
+    drawAll();
+    current = notes.indexOf(n);
+    root.querySelectorAll('mark.rv-current').forEach(function (m) { m.classList.remove('rv-current'); });
+    var ms = root.querySelectorAll('mark.rv-mark[data-id="' + n.id + '"]');
+    ms.forEach(function (m) { m.classList.add('rv-current'); });
+    sheet.querySelector('.rv-whole').hidden = !!n.quote;
+    noteBox.textContent = n.text || '';
+    thumbs();
+    sheet.hidden = false;
+    noZoom(true);
+    keepInView();
+    show();
+  }
+  function step(d) {
+    if (!notes.length) return;
+    var target = notes[((current < 0 ? (d > 0 ? -1 : 0) : current) + d + notes.length) % notes.length];
+    if (target !== notes[current]) select(target);
+  }
+  function leave() {   // close the sheet; an empty comment goes
+    var n = notes[current];
+    current = -1;
+    sheet.hidden = true;
+    noZoom(false);
+    if (n) drop(n);
+    root.querySelectorAll('mark.rv-current').forEach(function (m) { m.classList.remove('rv-current'); });
+    show();
+  }
+  function empty(n) { return !(n.text || '').trim() && !(n.images || []).length && n.replacement == null; }
+  function drop(n) { if (empty(n)) { notes = notes.filter(function (x) { return x !== n; }); save(); drawAll(); } }
+  function remove(n) {
+    notes = notes.filter(function (x) { return x !== n; });
+    save();
+    current = -1;
+    sheet.hidden = true;
+    noZoom(false);
+    drawAll();
+    show();
+  }
+  function keepInView() {   // the marked words, just under the sheet
+    var m = root.querySelector('mark.rv-current');
+    if (!m) return;
+    var under = sheet.offsetHeight + 24;
+    window.scrollBy({ top: m.getBoundingClientRect().top - under, behavior: 'smooth' });
+  }
+  noteBox.addEventListener('input', function () {
+    var n = notes[current];
+    if (!n) return;
+    n.text = noteBox.innerText.trim();
+    save();
+    show();
+  });
+  function thumbs() {
+    var n = notes[current], shots = (n && n.images) || [];
+    var box = sheet.querySelector('.rv-thumbs');
+    box.innerHTML = '';
+    box.hidden = !shots.length;
+    shots.forEach(function (src, i) {
+      var t = document.createElement('div');
+      t.className = 'rv-thumb';
+      t.innerHTML = '<img alt="screenshot ' + (i + 1) + '"><button type="button" aria-label="Remove screenshot ' + (i + 1) + '">×</button>';
+      t.querySelector('img').src = src;
+      t.querySelector('img').addEventListener('click', function () { zoom(src); });
+      t.querySelector('button').addEventListener('click', function () {
+        shots.splice(i, 1);
+        n.images = shots.length ? shots : undefined;
+        save(); thumbs();
+      });
+      box.appendChild(t);
+    });
+  }
+  function shrink(blob, width, quality) {   // an image as a JPEG at most `width` pixels wide
+    return new Promise(function (ok, ko) {
+      var img = new Image(), url = URL.createObjectURL(blob);
+      img.onload = function () {
+        var k = Math.min(1, width / img.naturalWidth), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = ko;
+      img.src = url;
+    });
+  }
+  noteBox.addEventListener('paste', function (e) {   // an image goes to the screenshots, text stays plain text
+    e.preventDefault();
+    var n = notes[current];
+    var files = [].filter.call(e.clipboardData.files || [], function (f) { return /^image\//.test(f.type); });
+    Promise.all(files.map(function (b) { return shrink(b, 900, 0.72); })).then(function (srcs) {
+      if (!srcs.length || !n) return;
+      n.images = (n.images || []).concat(srcs);
+      save(); thumbs(); keepInView(); show();
+    });
+    var text = e.clipboardData.getData('text/plain');
+    if (text) document.execCommand('insertText', false, text);
+  });
+  noteBox.addEventListener('drop', function (e) { e.preventDefault(); });   // no images inside the text
+
+  // part: zoom
+  // A tap on a screenshot, in the sheet or in the export, shows it as large as the screen allows.
+  var lens = document.createElement('dialog');
+  lens.className = 'rv-zoom';
+  lens.innerHTML = '<button type="button" aria-label="Close">×</button><img alt="screenshot">';
+  document.body.appendChild(lens);
+  lens.addEventListener('click', function () { lens.close(); });
+  function zoom(src) { lens.querySelector('img').src = src; lens.showModal(); }
+
+  // part: export
+  // The comments as one text, for a person and for an agent: a title, a YAML block that says which
+  // page, version and source they are on, then one Markdown section per comment, in page order.
+  // The text can be edited before it is copied. Copy copies the text only, short enough for a
+  // chat message; each screenshot has a Copy of its own, to paste after it. Close review ends the
+  // review here too, so a long page need not be scrolled back to its top.
+  function yaml(s) { return JSON.stringify(String(s)); }   // a JSON string is a YAML string
+  function flat(s) { return s.replace(/\s+/g, ' '); }
+  function quoted(s) { return flat(s).trim(); }
+  function fence(s) {
+    var f = '~~~';
+    while (s.indexOf(f) >= 0) f += '~';
+    return f + 'text\n' + s.trim() + '\n' + f;
+  }
+  function shotName(i, k) { return 'review-v' + page.version + '-' + (i + 1) + '-' + (k + 1) + '.jpg'; }
+  function exportText() {
+    // a chat shows a pasted text as Markdown: a yaml fence is a tidy box under the title
+    var out = ['# Review of “' + page.title + '”, version ' + page.version, '',
+      '```yaml',
+      'format: nimib-review/3',
+      'title: ' + yaml(page.title),
+      'page: ' + yaml(location.origin + location.pathname),
+      'source: ' + yaml(page.source),
+      'version: ' + page.version,
+      'exported: ' + yaml(new Date().toISOString()),
+      'comments: ' + notes.length,
+      '```', ''];
+    notes.forEach(function (n, i) {
+      var where = !n.quote ? 'On the whole page'
+                : n.section && n.section.title ? 'In “' + n.section.title + '”' + (n.section.id ? ' (#' + n.section.id + ')' : '')
+                : 'At the top';
+      out.push('## ' + (i + 1) + '. ' + where, '');
+      if (n.quote) {
+        out.push('> ' + quoted(n.quote), '');
+        out.push('Around it: “…' + flat(n.prefix) + '⟦' + flat(n.quote) + '⟧' + flat(n.suffix) + '…”', '');
+        if (n.found === false) out.push('(Not found on the page any more.)', '');
+      }
+      // a comment kept from version 6 or before may still have a kind of its own
+      if (n.kind === 'cut' || (n.kind === 'replace' && !(n.replacement || '').trim())) out.push('Remove these words.', '');
+      else if (n.kind === 'replace') out.push('Replace with:', '', fence(n.replacement), '');
+      if (n.text) out.push(n.text, '');
+      if (n.images) out.push('Screenshots: ' + n.images.map(function (src, k) { return shotName(i, k); }).join(', '), '');
+    });
+    return out.join('\n');
+  }
+  var box = document.createElement('dialog');
+  box.className = 'rv-sheet rv-export';
+  box.innerHTML =
+    '<form method="dialog"><p class="rv-where">Export: edit it if you like, then copy it</p>' +
+    '<textarea rows="12" spellcheck="false"></textarea><div class="rv-shotlist"></div>' +
+    '<div class="rv-actions"><button value="history" class="rv-left">History</button>' +
+    '<button value="leave">Close review</button><button value="close">Close</button>' +
+    '<button value="copy" class="rv-save" autofocus>Copy</button></div></form>';
+  document.body.appendChild(box);
+  var area = box.querySelector('textarea');
+  function openExport() {
+    if (current >= 0) leave();
+    area.value = exportText();
+    shotList();
+    noZoom(true);
+    box.showModal();
+  }
+  box.addEventListener('close', function () { noZoom(false); });
+  function allShots() {
+    var all = [];
+    notes.forEach(function (n, i) { (n.images || []).forEach(function (src, k) { all.push({ name: shotName(i, k), src: src }); }); });
+    return all;
+  }
+  function shotList() {   // each screenshot, with its own Copy: paste it in the chat after the text
+    var list = box.querySelector('.rv-shotlist');
+    var canCopy = !!(navigator.clipboard && window.ClipboardItem);
+    list.innerHTML = '';
+    var all = allShots();
+    list.hidden = !all.length;
+    all.forEach(function (shot) {
+      var row = document.createElement('div');
+      row.className = 'rv-shot';
+      row.innerHTML = '<img alt=""><span></span><button type="button">Copy image</button>';
+      row.querySelector('img').src = shot.src;
+      row.querySelector('img').addEventListener('click', function () { zoom(shot.src); });
+      row.querySelector('span').textContent = shot.name;
+      var b = row.querySelector('button');
+      b.hidden = !canCopy;
+      b.addEventListener('click', function () {
+        copied(b, navigator.clipboard.write([new ClipboardItem({ 'image/png': png(shot.src) })]));
+      });
+      list.appendChild(row);
+    });
+  }
+  function png(src) {   // the clipboard takes PNG images everywhere, JPEG not always
+    return new Promise(function (ok, ko) {
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        c.getContext('2d').drawImage(img, 0, 0);
+        c.toBlob(ok, 'image/png');
+      };
+      img.onerror = ko;
+      img.src = src;
+    });
+  }
+  function copied(button, promise) {
+    var label = button.textContent;
+    return promise.then(function () {
+      button.textContent = 'Copied ✓';
+      setTimeout(function () { button.textContent = label; }, 1500);
+    }, function () { button.textContent = 'Blocked'; });
+  }
+  box.querySelector('form').addEventListener('submit', function (e) {
+    var act = e.submitter && e.submitter.value;
+    if (act === 'copy') {
+      e.preventDefault();
+      var button = e.submitter;
+      var fallback = function () { area.select(); document.execCommand('copy'); };
+      copied(button, navigator.clipboard ? navigator.clipboard.writeText(area.value).catch(fallback)
+                                         : Promise.resolve().then(fallback));
+    } else if (act === 'history') {
+      e.preventDefault();
+      box.close();
+      openHistory();
+    } else if (act === 'leave') {   // the end of a review: back to reading, from the bottom of the page too
+      setMode(false);
+    }
+  });
+
+  // part: history
+  // The versions of the page, each with the comments this browser keeps on it: open one, clear
+  // its comments, or clear every comment of the review mode in this browser. Back to Export from
+  // here. Clearing asks twice, with a second tap (confirm() is blocked inside an artifact).
+  var versions = [];
+  try { versions = JSON.parse(page.versions || '[]'); } catch (e) {}
+  var hist = document.createElement('dialog');
+  hist.className = 'rv-sheet rv-history';
+  hist.innerHTML =
+    '<form method="dialog"><p class="rv-where">History: the versions of this page</p>' +
+    '<ol class="rv-versions"></ol>' +
+    '<div class="rv-actions"><button value="wipe" class="rv-left rv-danger">Clear everything</button>' +
+    '<button value="export">Export</button><button value="close" class="rv-save" autofocus>Close</button></div></form>';
+  document.body.appendChild(hist);
+  function stored() {   // the versions of this page that have comments in this browser
+    var found = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i), m = k.match(/@v(\d+)$/);
+        if (m && k.indexOf(PREFIX + page.page + '@v') === 0) found[m[1]] = read(k).length;
+      }
+    } catch (e) {}
+    return found;
+  }
+  function twice(button, label, act) {   // the first tap asks, the second does
+    if (button.dataset.sure === 'yes') { act(); return; }
+    button.dataset.sure = 'yes';
+    button.textContent = label;
+  }
+  function openHistory() {
+    var list = hist.querySelector('.rv-versions'), counts = stored();
+    var all = versions.slice();
+    if (!all.some(function (v) { return v.n == page.version; })) all.push({ n: +page.version, date: '', href: '' });
+    Object.keys(counts).forEach(function (n) {
+      if (!all.some(function (v) { return v.n == n; })) all.push({ n: +n, date: '', href: '' });
+    });
+    all.sort(function (a, b) { return b.n - a.n; });   // the newest first
+    list.innerHTML = '';
+    all.forEach(function (v) {
+      var li = document.createElement('li'), n = counts[v.n] || 0, here = v.n == page.version;
+      var name = here || !v.href ? '<b>v' + v.n + '</b>' : '<a href="' + v.href + '"><b>v' + v.n + '</b></a>';
+      li.innerHTML = name + ' <span class="rv-date"></span> <span class="rv-n"></span>' +
+        '<button type="button" class="rv-danger">Clear</button>';
+      li.querySelector('.rv-date').textContent = (v.date || '') + (here ? ' · this one' : '');
+      li.querySelector('.rv-n').textContent = n ? n + (n === 1 ? ' comment' : ' comments') : '';
+      var b = li.querySelector('button');
+      b.hidden = !n;
+      b.addEventListener('click', function () {
+        twice(b, 'Delete ' + n + '?', function () {
+          try { localStorage.removeItem(PREFIX + page.page + '@v' + v.n); } catch (e) {}
+          if (here) { notes = []; leave(); drawAll(); show(); }
+          openHistory();
+        });
+      });
+      list.appendChild(li);
+    });
+    var wipe = hist.querySelector('[value="wipe"]');
+    wipe.dataset.sure = ''; wipe.textContent = 'Clear everything';
+    if (!hist.open) hist.showModal();
+  }
+  hist.querySelector('form').addEventListener('submit', function (e) {
+    var act = e.submitter && e.submitter.value;
+    if (act === 'wipe') {
+      e.preventDefault();
+      twice(e.submitter, 'Delete every comment?', function () {
+        try {
+          Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PREFIX) === 0) localStorage.removeItem(k); });
+        } catch (err) {}
+        notes = []; leave(); drawAll(); show();
+        openHistory();
+      });
+    } else if (act === 'export') {
+      e.preventDefault();
+      hist.close();
+      openExport();
+    }
+  });
+
+  var wasOn = false;
+  try { wasOn = localStorage.getItem(MODE) === '1'; } catch (e) {}
+  setMode(wasOn);
+})();
+});
+</script>
+</body>
+</html>
