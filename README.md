@@ -21,6 +21,7 @@ License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claud
 | `std/pecan.nim` | `import std/pecan`: parser combinators after [Possum](https://github.com/mulias/possum_parser_language) (`arraySep`, `find`, `*>`, `parser(T):` blocks, `show`); see the [devlog post](https://pietroppeter.github.io/aoc-nimony/blog/2026-12-04-pecan.html) |
 | `patches/` | `nimony.diff` (against nim-lang/nimony 51aa83ad) and `nativenif.diff` (against nim-lang/nativenif 35c56a55) |
 | `tools/` | all Nimony or shell: `build.nim` (page), `wb.sh` (tool to wasm), `assets.sh` (std cache and packs, with `pack.nim` and `stdindex.nim`), `prelude.nim` (the std modules to precompile) |
+| `tools/nph/` | the Format button's formatter: [nph](https://github.com/arnetheduck/nph) compiled to JS with Nim 2.2.4 (`nim r tools/nph/build.nim` writes `app/assets/nph.js.gz`); `nimony.patch` (Nimony syntax) and `js.patch` (JS backend); see the devlog post |
 | `dist/ui/<name>/` | the editor's UI branches (`lines`: a select mode for lines and blocks; `strip`: a token bar computed by `suggest` in `app.nim`; `both`), the same page with `data-ui` and `data-root="../../"`; the Editor picker under the code switches them in place too |
 | `dist/` | the built page, committed; `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to main |
 | `examples/` | solutions used as tests |

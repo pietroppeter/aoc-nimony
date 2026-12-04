@@ -1,0 +1,1446 @@
+diff -ruN s1/nimc/ast.nim s2/nimc/ast.nim
+--- s1/nimc/ast.nim	2026-12-04 03:59:09.278593321 +0000
++++ s2/nimc/ast.nim	2026-12-04 03:59:09.285338648 +0000
+@@ -814,7 +814,13 @@
+   TImplication* = enum
+     impUnknown, impNo, impYes
+ 
+-template nodeId(n: PNode): int = cast[int](n)
++when defined(js):
++  # JS has no addresses: give each node a lazily assigned numeric id
++  proc nodeId(n: PNode): int =
++    {.emit: ["if (", n, ".__nid === undefined) ", n, ".__nid = (globalThis.__nimNodeIds = (globalThis.__nimNodeIds || 0) + 1);"].}
++    {.emit: [result, " = ", n, ".__nid;"].}
++else:
++  template nodeId(n: PNode): int = cast[int](n)
+ 
+ template typ*(n: PNode): PType =
+   n.typField
+diff -ruN s1/nimc/idents.nim s2/nimc/idents.nim
+--- s1/nimc/idents.nim	2026-12-04 03:59:09.278717613 +0000
++++ s2/nimc/idents.nim	2026-12-04 03:59:09.285470314 +0000
+@@ -32,17 +32,26 @@
+ 
+ proc resetIdentCache*() = discard
+ 
+-proc cmpIgnoreStyle*(a, b: cstring, blen: int): int =
+-  if a[0] != b[0]: return 1
++when defined(js):
++  # JS: identifiers are compared as Nim strings; reading past the end yields '\0' like a C string
++  type IdStr* = string
++  template at(s: IdStr, i: int): char =
++    (if i < s.len: s[i] else: '\0')
++else:
++  type IdStr* = cstring
++  template at(s: IdStr, i: int): char = s[i]
++
++proc cmpIgnoreStyle*(a, b: IdStr, blen: int): int =
++  if at(a, 0) != at(b, 0): return 1
+   var i = 0
+   var j = 0
+   result = 1
+   while j < blen:
+-    while a[i] == '_': inc(i)
+-    while b[j] == '_': inc(j)
++    while at(a, i) == '_': inc(i)
++    while at(b, j) == '_': inc(j)
+     # tolower inlined:
+-    var aa = a[i]
+-    var bb = b[j]
++    var aa = at(a, i)
++    var bb = at(b, j)
+     if aa >= 'A' and aa <= 'Z': aa = chr(ord(aa) + (ord('a') - ord('A')))
+     if bb >= 'A' and bb <= 'Z': bb = chr(ord(bb) + (ord('a') - ord('A')))
+     result = ord(aa) - ord(bb)
+@@ -50,36 +59,36 @@
+     inc(i)
+     inc(j)
+   if result == 0:
+-    if a[i] != '\0': result = 1
++    if at(a, i) != '\0': result = 1
+ 
+-proc cmpExact(a, b: cstring, blen: int): int =
++proc cmpExact(a, b: IdStr, blen: int): int =
+   var i = 0
+   var j = 0
+   result = 1
+   while j < blen:
+-    var aa = a[i]
+-    var bb = b[j]
++    var aa = at(a, i)
++    var bb = at(b, j)
+     result = ord(aa) - ord(bb)
+     if (result != 0) or (aa == '\0'): break
+     inc(i)
+     inc(j)
+   if result == 0:
+-    if a[i] != '\0': result = 1
++    if at(a, i) != '\0': result = 1
+ 
+-proc getIdent*(ic: IdentCache; identifier: cstring, length: int, h: Hash): PIdent =
++proc getIdent*(ic: IdentCache; identifier: IdStr, length: int, h: Hash): PIdent =
+   var idx = h and high(ic.buckets)
+   result = ic.buckets[idx]
+   var last: PIdent = nil
+   var id = 0
+   while result != nil:
+-    if cmpExact(cstring(result.s), identifier, length) == 0:
++    if cmpExact(IdStr(result.s), identifier, length) == 0:
+       if last != nil:
+         # make access to last looked up identifier faster:
+         last.next = result.next
+         result.next = ic.buckets[idx]
+         ic.buckets[idx] = result
+       return
+-    elif cmpIgnoreStyle(cstring(result.s), identifier, length) == 0:
++    elif cmpIgnoreStyle(IdStr(result.s), identifier, length) == 0:
+       assert((id == 0) or (id == result.id))
+       id = result.id
+     last = result
+@@ -97,11 +106,11 @@
+     result.id = id
+ 
+ proc getIdent*(ic: IdentCache; identifier: string): PIdent =
+-  result = getIdent(ic, cstring(identifier), identifier.len,
++  result = getIdent(ic, IdStr(identifier), identifier.len,
+                     hashIgnoreStyle(identifier))
+ 
+ proc getIdent*(ic: IdentCache; identifier: string, h: Hash): PIdent =
+-  result = getIdent(ic, cstring(identifier), identifier.len, h)
++  result = getIdent(ic, IdStr(identifier), identifier.len, h)
+ 
+ proc newIdentCache*(): IdentCache =
+   result = IdentCache()
+diff -ruN s1/nimc/lexer.nim s2/nimc/lexer.nim
+--- s1/nimc/lexer.nim	2026-12-04 03:59:09.278373824 +0000
++++ s2/nimc/lexer.nim	2026-12-04 03:59:09.285106159 +0000
+@@ -890,7 +890,7 @@
+     else: break
+   tokenEnd(tok, pos-1)
+   h = !$h
+-  tok.ident = L.cache.getIdent(cast[cstring](addr(L.buf[L.bufpos])), pos - L.bufpos, h)
++  tok.ident = L.cache.getIdent((when defined(js): L.buf[L.bufpos ..< pos] else: cast[cstring](addr(L.buf[L.bufpos]))), pos - L.bufpos, h)
+   if (tok.ident.id < ord(tokKeywordLow) - ord(tkSymbol)) or
+       (tok.ident.id > ord(tokKeywordHigh) - ord(tkSymbol)):
+     tok.tokType = tkSymbol
+@@ -904,7 +904,7 @@
+ proc endOperator(L: var Lexer, tok: var Token, pos: int,
+                  hash: Hash) {.inline.} =
+   var h = !$hash
+-  tok.ident = L.cache.getIdent(cast[cstring](addr(L.buf[L.bufpos])), pos - L.bufpos, h)
++  tok.ident = L.cache.getIdent((when defined(js): L.buf[L.bufpos ..< pos] else: cast[cstring](addr(L.buf[L.bufpos]))), pos - L.bufpos, h)
+   if (tok.ident.id < oprLow) or (tok.ident.id > oprHigh): tok.tokType = tkOpr
+   else: tok.tokType = TokType(tok.ident.id - oprLow + ord(tkColon))
+   L.bufpos = pos
+diff -ruN s1/nimc/llstream.nim s2/nimc/llstream.nim
+--- s1/nimc/llstream.nim	2026-12-04 03:59:09.278162763 +0000
++++ s2/nimc/llstream.nim	2026-12-04 03:59:09.284953238 +0000
+@@ -67,12 +67,14 @@
+ when not declared(readLineFromStdin):
+   # fallback implementation:
+   proc readLineFromStdin(prompt: string, line: var string): bool =
+-    stdout.write(prompt)
+-    stdout.flushFile()
+-    result = readLine(stdin, line)
+-    if not result:
+-      stdout.write("\n")
+-      quit(0)
++    when defined(js): discard
++    else:
++      stdout.write(prompt)
++      stdout.flushFile()
++      result = readLine(stdin, line)
++      if not result:
++        stdout.write("\n")
++        quit(0)
+ 
+ proc endsWith*(x: string, s: set[char]): bool =
+   var i = x.len-1
+@@ -148,62 +150,68 @@
+     inc i
+ 
+ proc llReadFromStdin(s: PLLStream, buf: pointer, bufLen: int): int =
+-  s.s = ""
+-  s.rd = 0
+-  var line = newStringOfCap(120)
+-  var triples = 0
+-  while true:
+-    if not readLineFromStdin(if s.s.len == 0: ">>> " else: "... ", line):
+-      # now readLineFromStdin meets EOF (ctrl-D/Z) or ctrl-C
+-      quit()
+-    s.s.add(line)
+-    s.s.add("\n")
+-    inc triples, countTriples(line)
+-    if not continueLine(line, (triples and 1) == 1): break
+-  inc(s.lineOffset)
+-  result = min(bufLen, s.s.len - s.rd)
+-  if result > 0:
+-    copyMem(buf, addr(s.s[s.rd]), result)
+-    inc(s.rd, result)
+-
+-proc llStreamRead*(s: PLLStream, buf: pointer, bufLen: int): int =
+-  case s.kind
+-  of llsNone:
+-    result = 0
+-  of llsString:
++  when defined(js): discard
++  else:
++    s.s = ""
++    s.rd = 0
++    var line = newStringOfCap(120)
++    var triples = 0
++    while true:
++      if not readLineFromStdin(if s.s.len == 0: ">>> " else: "... ", line):
++        # now readLineFromStdin meets EOF (ctrl-D/Z) or ctrl-C
++        quit()
++      s.s.add(line)
++      s.s.add("\n")
++      inc triples, countTriples(line)
++      if not continueLine(line, (triples and 1) == 1): break
++    inc(s.lineOffset)
+     result = min(bufLen, s.s.len - s.rd)
+     if result > 0:
+-      copyMem(buf, addr(s.s[0 + s.rd]), result)
++      copyMem(buf, addr(s.s[s.rd]), result)
+       inc(s.rd, result)
+-  of llsFile:
+-    result = readBuffer(s.f, buf, bufLen)
+-  of llsStdIn:
+-    if s.onPrompt!=nil: s.onPrompt()
+-    result = s.repl(s, buf, bufLen)
++
++proc llStreamRead*(s: PLLStream, buf: pointer, bufLen: int): int =
++  when defined(js): discard
++  else:
++    case s.kind
++    of llsNone:
++      result = 0
++    of llsString:
++      result = min(bufLen, s.s.len - s.rd)
++      if result > 0:
++        copyMem(buf, addr(s.s[0 + s.rd]), result)
++        inc(s.rd, result)
++    of llsFile:
++      result = readBuffer(s.f, buf, bufLen)
++    of llsStdIn:
++      if s.onPrompt!=nil: s.onPrompt()
++      result = s.repl(s, buf, bufLen)
+ 
+ proc llStreamReadLine*(s: PLLStream, line: var string): bool =
+-  setLen(line, 0)
+-  case s.kind
+-  of llsNone:
+-    result = true
+-  of llsString:
+-    while s.rd < s.s.len:
+-      case s.s[s.rd]
+-      of '\r':
+-        inc(s.rd)
+-        if s.s[s.rd] == '\n': inc(s.rd)
+-        break
+-      of '\n':
+-        inc(s.rd)
+-        break
+-      else:
+-        line.add(s.s[s.rd])
+-        inc(s.rd)
+-    result = line.len > 0 or s.rd < s.s.len
+-  of llsFile:
+-    result = readLine(s.f, line)
+-  of llsStdIn:
+-    result = readLine(stdin, line)
++  when defined(js): discard
++  else:
++    setLen(line, 0)
++    case s.kind
++    of llsNone:
++      result = true
++    of llsString:
++      while s.rd < s.s.len:
++        case s.s[s.rd]
++        of '\r':
++          inc(s.rd)
++          if s.s[s.rd] == '\n': inc(s.rd)
++          break
++        of '\n':
++          inc(s.rd)
++          break
++        else:
++          line.add(s.s[s.rd])
++          inc(s.rd)
++      result = line.len > 0 or s.rd < s.s.len
++    of llsFile:
++      result = readLine(s.f, line)
++    of llsStdIn:
++      result = readLine(stdin, line)
+ 
+ proc llStreamWrite*(s: PLLStream, data: string) =
+   case s.kind
+@@ -232,16 +240,18 @@
+     discard writeBuffer(s.f, addr(c), sizeof(c))
+ 
+ proc llStreamWrite*(s: PLLStream, buf: pointer, buflen: int) =
+-  case s.kind
+-  of llsNone, llsStdIn:
+-    discard
+-  of llsString:
+-    if buflen > 0:
+-      setLen(s.s, s.s.len + buflen)
+-      copyMem(addr(s.s[0 + s.wr]), buf, buflen)
+-      inc(s.wr, buflen)
+-  of llsFile:
+-    discard writeBuffer(s.f, buf, buflen)
++  when defined(js): discard
++  else:
++    case s.kind
++    of llsNone, llsStdIn:
++      discard
++    of llsString:
++      if buflen > 0:
++        setLen(s.s, s.s.len + buflen)
++        copyMem(addr(s.s[0 + s.wr]), buf, buflen)
++        inc(s.wr, buflen)
++    of llsFile:
++      discard writeBuffer(s.f, buf, buflen)
+ 
+ proc llStreamReadAll*(s: PLLStream): string =
+   const
+diff -ruN s1/nimc/msgs.nim s2/nimc/msgs.nim
+--- s1/nimc/msgs.nim	2026-12-04 03:59:09.279322521 +0000
++++ s2/nimc/msgs.nim	2026-12-04 03:59:09.286085835 +0000
+@@ -8,7 +8,8 @@
+ #
+ 
+ import
+-  std/[strutils, os, tables, terminal, macros, times],
++  std/[strutils, os, tables, macros, times],
++  "../shim/terminal",
+   std/private/miscdollars,
+   options, lineinfos, pathutils
+ 
+@@ -127,11 +128,15 @@
+   result = fileInfoIdx(conf, filename, dummy)
+ 
+ proc fileInfoIdx*(conf: ConfigRef; filename: RelativeFile; isKnownFile: var bool): FileIndex =
+-  fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), isKnownFile)
++  when defined(js): discard
++  else:
++    fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), isKnownFile)
+ 
+ proc fileInfoIdx*(conf: ConfigRef; filename: RelativeFile): FileIndex =
+-  var dummy: bool = false
+-  fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), dummy)
++  when defined(js): discard
++  else:
++    var dummy: bool = false
++    fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), dummy)
+ 
+ proc newLineInfo*(fileInfoIdx: FileIndex, line, col: int): TLineInfo =
+   result = TLineInfo(fileIndex: fileInfoIdx)
+@@ -414,13 +419,15 @@
+     close(f)
+ 
+ proc quit(conf: ConfigRef; msg: TMsgKind) {.gcsafe.} =
+-  if conf.isDefined("nimDebug"): quitOrRaise(conf, $msg)
+-  elif defined(debug) or msg == errInternal or conf.hasHint(hintStackTrace):
+-    {.gcsafe.}:
+-      if stackTraceAvailable() and isNil(conf.writelnHook):
+-        writeStackTrace()
+-      else:
+-        styledMsgWriteln(fgRed, """
++  when defined(js): discard
++  else:
++    if conf.isDefined("nimDebug"): quitOrRaise(conf, $msg)
++    elif defined(debug) or msg == errInternal or conf.hasHint(hintStackTrace):
++      {.gcsafe.}:
++        if stackTraceAvailable() and isNil(conf.writelnHook):
++          writeStackTrace()
++        else:
++          styledMsgWriteln(fgRed, """
+ No stack traceback available
+ To create a stacktrace, rerun compilation with './koch temp $1 <file>', see $2 for details""" %
+           [conf.command, "intern.html#debugging-the-compiler".createDocLink], conf.unitSep)
+diff -ruN s1/nimc/nimlexbase.nim s2/nimc/nimlexbase.nim
+--- s1/nimc/nimlexbase.nim	2026-12-04 03:59:09.278867633 +0000
++++ s2/nimc/nimlexbase.nim	2026-12-04 03:59:09.285665249 +0000
+@@ -43,7 +43,7 @@
+ type
+   TBaseLexer* = object of RootObj
+     bufpos*: int
+-    buf*: cstring
++    buf*: (when defined(js): string else: cstring)
+     bufStorage: string
+     bufLen: int
+     stream*: PLLStream        # we read from this stream
+@@ -74,49 +74,52 @@
+   llStreamClose(L.stream)
+ 
+ proc fillBuffer(L: var TBaseLexer) =
+-  var
+-    charsRead, toCopy, s: int # all are in characters,
+-                              # not bytes (in case this
+-                              # is not the same)
+-    oldBufLen: int
+-  # we know here that pos == L.sentinel, but not if this proc
+-  # is called the first time by initBaseLexer()
+-  assert(L.sentinel < L.bufLen)
+-  toCopy = L.bufLen - L.sentinel - 1
+-  assert(toCopy >= 0)
+-  if toCopy > 0:
+-    moveMem(addr L.buf[0], addr L.buf[L.sentinel + 1], toCopy)
+-    # "moveMem" handles overlapping regions
+-  charsRead = llStreamRead(L.stream, addr L.buf[toCopy], L.sentinel + 1)
+-  s = toCopy + charsRead
+-  if charsRead < L.sentinel + 1:
+-    L.buf[s] = EndOfFile      # set end marker
+-    L.sentinel = s
++  when defined(js):
++    return # JS: the whole input is in buf at once (see openBaseLexer)
+   else:
+-    # compute sentinel:
+-    dec(s)                    # BUGFIX (valgrind)
+-    while true:
+-      assert(s < L.bufLen)
+-      while (s >= 0) and not (L.buf[s] in NewLines): dec(s)
+-      if s >= 0:
+-        # we found an appropriate character for a sentinel:
+-        L.sentinel = s
+-        break
+-      else:
+-        # rather than to give up here because the line is too long,
+-        # double the buffer's size and try again:
+-        oldBufLen = L.bufLen
+-        L.bufLen = L.bufLen * 2
+-        L.bufStorage.setLen(L.bufLen)
+-        L.buf = L.bufStorage.cstring
+-        assert(L.bufLen - oldBufLen == oldBufLen)
+-        charsRead = llStreamRead(L.stream, addr(L.buf[oldBufLen]),
+-                                 oldBufLen)
+-        if charsRead < oldBufLen:
+-          L.buf[oldBufLen + charsRead] = EndOfFile
+-          L.sentinel = oldBufLen + charsRead
++    var
++      charsRead, toCopy, s: int # all are in characters,
++                                # not bytes (in case this
++                                # is not the same)
++      oldBufLen: int
++    # we know here that pos == L.sentinel, but not if this proc
++    # is called the first time by initBaseLexer()
++    assert(L.sentinel < L.bufLen)
++    toCopy = L.bufLen - L.sentinel - 1
++    assert(toCopy >= 0)
++    if toCopy > 0:
++      moveMem(addr L.buf[0], addr L.buf[L.sentinel + 1], toCopy)
++      # "moveMem" handles overlapping regions
++    charsRead = llStreamRead(L.stream, addr L.buf[toCopy], L.sentinel + 1)
++    s = toCopy + charsRead
++    if charsRead < L.sentinel + 1:
++      L.buf[s] = EndOfFile      # set end marker
++      L.sentinel = s
++    else:
++      # compute sentinel:
++      dec(s)                    # BUGFIX (valgrind)
++      while true:
++        assert(s < L.bufLen)
++        while (s >= 0) and not (L.buf[s] in NewLines): dec(s)
++        if s >= 0:
++          # we found an appropriate character for a sentinel:
++          L.sentinel = s
+           break
+-        s = L.bufLen - 1
++        else:
++          # rather than to give up here because the line is too long,
++          # double the buffer's size and try again:
++          oldBufLen = L.bufLen
++          L.bufLen = L.bufLen * 2
++          L.bufStorage.setLen(L.bufLen)
++          L.buf = L.bufStorage.cstring
++          assert(L.bufLen - oldBufLen == oldBufLen)
++          charsRead = llStreamRead(L.stream, addr(L.buf[oldBufLen]),
++                                   oldBufLen)
++          if charsRead < oldBufLen:
++            L.buf[oldBufLen + charsRead] = EndOfFile
++            L.sentinel = oldBufLen + charsRead
++            break
++          s = L.bufLen - 1
+ 
+ proc fillBaseLexer(L: var TBaseLexer, pos: int): int =
+   assert(pos <= L.sentinel)
+@@ -150,15 +153,26 @@
+   assert(bufLen > 0)
+   L.bufpos = 0
+   L.offsetBase = 0
+-  L.bufStorage = newString(bufLen)
+-  L.buf = L.bufStorage.cstring
+-  L.bufLen = bufLen
+-  L.sentinel = bufLen - 1
+-  L.lineStart = 0
+-  L.lineNumber = 1            # lines start at 1
+-  L.stream = inputstream
+-  fillBuffer(L)
+-  skipUTF8BOM(L)
++  when defined(js):
++    # JS has no raw memory: hold the whole input, ended by EndOfFile, in one string
++    L.buf = inputstream.s & EndOfFile
++    L.bufLen = L.buf.len
++    L.sentinel = L.buf.len - 1
++    L.lineStart = 0
++    L.lineNumber = 1
++    L.stream = inputstream
++    skipUTF8BOM(L)
++    return
++  else:
++    L.bufStorage = newString(bufLen)
++    L.buf = L.bufStorage.cstring
++    L.bufLen = bufLen
++    L.sentinel = bufLen - 1
++    L.lineStart = 0
++    L.lineNumber = 1            # lines start at 1
++    L.stream = inputstream
++    fillBuffer(L)
++    skipUTF8BOM(L)
+ 
+ proc getColNumber(L: TBaseLexer, pos: int): int =
+   result = abs(pos - L.lineStart)
+diff -ruN s1/nimc/nimpaths.nim s2/nimc/nimpaths.nim
+--- s1/nimc/nimpaths.nim	2026-12-04 03:59:09.277535400 +0000
++++ s2/nimc/nimpaths.nim	2026-12-04 03:59:09.284463002 +0000
+@@ -41,14 +41,15 @@
+ proc interp*(path: string, nimr: string): string =
+   result = path % ["nimr", nimr]
+   doAssert '$' notin result, $(path, nimr, result) # avoids un-interpolated variables in output
++when not defined(js):
+ 
+-proc getDocHacksJs*(nimr: string, nim = getCurrentCompilerExe(), forceRebuild = false): string =
+-  ## return absolute path to dochack.js, rebuilding if it doesn't exist or if
+-  ## `forceRebuild`.
+-  let docHackJs2 = docHackJs.interp(nimr = nimr)
+-  if forceRebuild or not docHackJs2.fileExists:
+-    let cmd =  "$nim js -d:release $file" % ["nim", nim.quoteShell, "file", docHackNim.interp(nimr = nimr).quoteShell]
+-    echo "getDocHacksJs: cmd: " & cmd
+-    doAssert execShellCmd(cmd) == 0, $(cmd)
+-  doAssert docHackJs2.fileExists
++  proc getDocHacksJs*(nimr: string, nim = getCurrentCompilerExe(), forceRebuild = false): string =
++    ## return absolute path to dochack.js, rebuilding if it doesn't exist or if
++    ## `forceRebuild`.
++    let docHackJs2 = docHackJs.interp(nimr = nimr)
++    if forceRebuild or not docHackJs2.fileExists:
++      let cmd =  "$nim js -d:release $file" % ["nim", nim.quoteShell, "file", docHackNim.interp(nimr = nimr).quoteShell]
++      echo "getDocHacksJs: cmd: " & cmd
++      doAssert execShellCmd(cmd) == 0, $(cmd)
++    doAssert docHackJs2.fileExists
+   result = docHackJs2
+diff -ruN s1/nimc/options.nim s2/nimc/options.nim
+--- s1/nimc/options.nim	2026-12-04 03:59:09.278305357 +0000
++++ s2/nimc/options.nim	2026-12-04 03:59:09.284264314 +0000
+@@ -12,7 +12,7 @@
+   prefixmatches, pathutils, nimpaths
+ 
+ import std/[tables, os, strutils, strtabs, sets]
+-from std/terminal import isatty
++from "../shim/terminal" import isatty
+ from std/times import utc, fromUnix, local, getTime, format, DateTime
+ from std/private/globs import nativeToUnixPath
+ 
+@@ -729,49 +729,57 @@
+     if dirExists(result.string): result.string.add ".out"
+ 
+ proc prepareToWriteOutput*(conf: ConfigRef): AbsoluteFile =
+-  ## Create the output directory and returns a full path to the output file
+-  result = conf.absOutFile
+-  createDir result.string.parentDir
++  when defined(js): discard
++  else:
++    ## Create the output directory and returns a full path to the output file
++    result = conf.absOutFile
++    createDir result.string.parentDir
+ 
+ proc getPrefixDir*(conf: ConfigRef): AbsoluteDir =
+-  ## Gets the prefix dir, usually the parent directory where the binary resides.
+-  ##
+-  ## This is overridden by some tools (namely nimsuggest) via the ``conf.prefixDir``
+-  ## field.
+-  ## This should resolve to root of nim sources, whether running nim from a local
+-  ##  clone or using installed nim, so that these exist: `result/doc/advopt.txt`
+-  ## and `result/lib/system.nim`
+-  if not conf.prefixDir.isEmpty: result = conf.prefixDir
+-  else:
+-    let binParent = AbsoluteDir splitPath(getAppDir()).head
+-    when defined(posix):
+-      if binParent == AbsoluteDir"/usr":
+-        result = AbsoluteDir"/usr/lib/nim"
+-      elif binParent == AbsoluteDir"/usr/local":
+-        result = AbsoluteDir"/usr/local/lib/nim"
++  when defined(js): discard
++  else:
++    ## Gets the prefix dir, usually the parent directory where the binary resides.
++    ##
++    ## This is overridden by some tools (namely nimsuggest) via the ``conf.prefixDir``
++    ## field.
++    ## This should resolve to root of nim sources, whether running nim from a local
++    ##  clone or using installed nim, so that these exist: `result/doc/advopt.txt`
++    ## and `result/lib/system.nim`
++    if not conf.prefixDir.isEmpty: result = conf.prefixDir
++    else:
++      let binParent = AbsoluteDir splitPath(getAppDir()).head
++      when defined(posix):
++        if binParent == AbsoluteDir"/usr":
++          result = AbsoluteDir"/usr/lib/nim"
++        elif binParent == AbsoluteDir"/usr/local":
++          result = AbsoluteDir"/usr/local/lib/nim"
++        else:
++          result = binParent
+       else:
+         result = binParent
+-    else:
+-      result = binParent
+ 
+ proc setDefaultLibpath*(conf: ConfigRef) =
+-  # set default value (can be overwritten):
+-  if conf.libpath.isEmpty:
+-    # choose default libpath:
+-    var prefix = getPrefixDir(conf)
+-    conf.libpath = prefix / RelativeDir"lib"
+-
+-    # Special rule to support other tools (nimble) which import the compiler
+-    # modules and make use of them.
+-    let realNimPath = findExe("nim")
+-    # Find out if $nim/../../lib/system.nim exists.
+-    let parentNimLibPath = realNimPath.parentDir.parentDir / "lib"
+-    if not fileExists(conf.libpath.string / "system.nim") and
+-        fileExists(parentNimLibPath / "system.nim"):
+-      conf.libpath = AbsoluteDir parentNimLibPath
++  when defined(js): discard
++  else:
++    # set default value (can be overwritten):
++    if conf.libpath.isEmpty:
++      # choose default libpath:
++      var prefix = getPrefixDir(conf)
++      conf.libpath = prefix / RelativeDir"lib"
++
++      # Special rule to support other tools (nimble) which import the compiler
++      # modules and make use of them.
++      let realNimPath = findExe("nim")
++      # Find out if $nim/../../lib/system.nim exists.
++      let parentNimLibPath = realNimPath.parentDir.parentDir / "lib"
++      if not fileExists(conf.libpath.string / "system.nim") and
++          fileExists(parentNimLibPath / "system.nim"):
++        conf.libpath = AbsoluteDir parentNimLibPath
+ 
+ proc canonicalizePath*(conf: ConfigRef; path: AbsoluteFile): AbsoluteFile =
+-  result = AbsoluteFile path.string.expandFilename
++  when defined(js): discard
++  else:
++    result = AbsoluteFile path.string.expandFilename
+ 
+ proc setFromProjectName*(conf: ConfigRef; projectName: string) =
+   try:
+@@ -856,15 +864,17 @@
+ 
+ proc completeGeneratedFilePath*(conf: ConfigRef; f: AbsoluteFile,
+                                 createSubDir: bool = true): AbsoluteFile =
+-  ## Return an absolute path of a generated intermediary file.
+-  ## Optionally creates the cache directory if `createSubDir` is `true`.
+-  let subdir = getNimcacheDir(conf)
+-  if createSubDir:
+-    try:
+-      createDir(subdir.string)
+-    except OSError:
+-      conf.quitOrRaise "cannot create directory: " & subdir.string
+-  result = subdir / RelativeFile f.string.splitPath.tail
++  when defined(js): discard
++  else:
++    ## Return an absolute path of a generated intermediary file.
++    ## Optionally creates the cache directory if `createSubDir` is `true`.
++    let subdir = getNimcacheDir(conf)
++    if createSubDir:
++      try:
++        createDir(subdir.string)
++      except OSError:
++        conf.quitOrRaise "cannot create directory: " & subdir.string
++    result = subdir / RelativeFile f.string.splitPath.tail
+ 
+ proc rawFindFile(conf: ConfigRef; f: RelativeFile; suppressStdlib: bool): AbsoluteFile =
+   for it in conf.searchPaths:
+@@ -923,83 +933,89 @@
+   search(conf.lazyPaths)
+ 
+ proc findFile*(conf: ConfigRef; f: string; suppressStdlib = false): AbsoluteFile =
+-  if f.isAbsolute:
+-    result = if f.fileExists: AbsoluteFile(f) else: AbsoluteFile""
++  when defined(js): discard
+   else:
+-    result = rawFindFile(conf, RelativeFile f, suppressStdlib)
+-    if result.isEmpty:
+-      result = rawFindFile(conf, RelativeFile f.toLowerAscii, suppressStdlib)
++    if f.isAbsolute:
++      result = if f.fileExists: AbsoluteFile(f) else: AbsoluteFile""
++    else:
++      result = rawFindFile(conf, RelativeFile f, suppressStdlib)
+       if result.isEmpty:
+-        result = rawFindFile2(conf, RelativeFile f)
++        result = rawFindFile(conf, RelativeFile f.toLowerAscii, suppressStdlib)
+         if result.isEmpty:
+-          result = rawFindFile2(conf, RelativeFile f.toLowerAscii)
+-  patchModule(conf)
++          result = rawFindFile2(conf, RelativeFile f)
++          if result.isEmpty:
++            result = rawFindFile2(conf, RelativeFile f.toLowerAscii)
++    patchModule(conf)
+ 
+ proc findModule*(conf: ConfigRef; modulename, currentModule: string): AbsoluteFile =
+-  # returns path to module
+-  var m = addFileExt(modulename, NimExt)
+-  var hasRelativeDot = false
+-  if m.startsWith(pkgPrefix):
+-    result = findFile(conf, m.substr(pkgPrefix.len), suppressStdlib = true)
+-  else:
+-    if m.startsWith(stdPrefix):
+-      result = AbsoluteFile("")
+-      let stripped = m.substr(stdPrefix.len)
+-      for candidate in stdlibDirs:
+-        let path = (conf.libpath.string / candidate / stripped)
+-        if fileExists(path):
+-          result = AbsoluteFile path
+-          break
+-    else: # If prefixed with std/ why would we add the current module path!
+-      let currentPath = currentModule.splitFile.dir
+-      result = AbsoluteFile currentPath / m
+-      if m.startsWith('.') and not fileExists(result):
+-        result = AbsoluteFile ""
+-        hasRelativeDot = true
+-
+-    if not fileExists(result) and not hasRelativeDot:
+-      result = findFile(conf, m)
+-  patchModule(conf)
++  when defined(js): discard
++  else:
++    # returns path to module
++    var m = addFileExt(modulename, NimExt)
++    var hasRelativeDot = false
++    if m.startsWith(pkgPrefix):
++      result = findFile(conf, m.substr(pkgPrefix.len), suppressStdlib = true)
++    else:
++      if m.startsWith(stdPrefix):
++        result = AbsoluteFile("")
++        let stripped = m.substr(stdPrefix.len)
++        for candidate in stdlibDirs:
++          let path = (conf.libpath.string / candidate / stripped)
++          if fileExists(path):
++            result = AbsoluteFile path
++            break
++      else: # If prefixed with std/ why would we add the current module path!
++        let currentPath = currentModule.splitFile.dir
++        result = AbsoluteFile currentPath / m
++        if m.startsWith('.') and not fileExists(result):
++          result = AbsoluteFile ""
++          hasRelativeDot = true
++
++      if not fileExists(result) and not hasRelativeDot:
++        result = findFile(conf, m)
++    patchModule(conf)
+ 
+ proc findProjectNimFile*(conf: ConfigRef; pkg: string): string =
+-  const extensions = [".nims", ".cfg", ".nimcfg", ".nimble"]
+-  var
+-    candidates: seq[string] = @[]
+-    dir = pkg
+-    prev = dir
+-    nimblepkg = ""
+-  let pkgname = pkg.lastPathPart()
+-  while true:
+-    for k, f in os.walkDir(dir, relative = true):
+-      if k == pcFile and f != "config.nims":
+-        let (_, name, ext) = splitFile(f)
+-        if ext in extensions:
+-          let x = changeFileExt(dir / name, ".nim")
+-          if fileExists(x):
+-            candidates.add x
+-          if ext == ".nimble":
+-            if nimblepkg.len == 0:
+-              nimblepkg = name
+-              # Since nimble packages can have their source in a subfolder,
+-              # check the last folder we were in for a possible match.
+-              if dir != prev:
+-                let x = prev / x.extractFilename()
+-                if fileExists(x):
+-                  candidates.add x
+-            else:
+-              # If we found more than one nimble file, chances are that we
+-              # missed the real project file, or this is an invalid nimble
+-              # package. Either way, bailing is the better choice.
+-              return ""
+-    let pkgname = if nimblepkg.len > 0: nimblepkg else: pkgname
+-    for c in candidates:
+-      if pkgname in c.extractFilename(): return c
+-    if candidates.len > 0:
+-      return candidates[0]
+-    prev = dir
+-    dir = parentDir(dir)
+-    if dir == "": break
+-  return ""
++  when defined(js): discard
++  else:
++    const extensions = [".nims", ".cfg", ".nimcfg", ".nimble"]
++    var
++      candidates: seq[string] = @[]
++      dir = pkg
++      prev = dir
++      nimblepkg = ""
++    let pkgname = pkg.lastPathPart()
++    while true:
++      for k, f in os.walkDir(dir, relative = true):
++        if k == pcFile and f != "config.nims":
++          let (_, name, ext) = splitFile(f)
++          if ext in extensions:
++            let x = changeFileExt(dir / name, ".nim")
++            if fileExists(x):
++              candidates.add x
++            if ext == ".nimble":
++              if nimblepkg.len == 0:
++                nimblepkg = name
++                # Since nimble packages can have their source in a subfolder,
++                # check the last folder we were in for a possible match.
++                if dir != prev:
++                  let x = prev / x.extractFilename()
++                  if fileExists(x):
++                    candidates.add x
++              else:
++                # If we found more than one nimble file, chances are that we
++                # missed the real project file, or this is an invalid nimble
++                # package. Either way, bailing is the better choice.
++                return ""
++      let pkgname = if nimblepkg.len > 0: nimblepkg else: pkgname
++      for c in candidates:
++        if pkgname in c.extractFilename(): return c
++      if candidates.len > 0:
++        return candidates[0]
++      prev = dir
++      dir = parentDir(dir)
++      if dir == "": break
++    return ""
+ 
+ proc canonicalImportAux*(conf: ConfigRef, file: AbsoluteFile): string =
+   ##[
+diff -ruN s1/nimc/packagehandling.nim s2/nimc/packagehandling.nim
+--- s1/nimc/packagehandling.nim	2026-12-04 03:59:09.278760332 +0000
++++ s2/nimc/packagehandling.nim	2026-12-04 03:59:09.285508358 +0000
+@@ -16,24 +16,26 @@
+     yield current
+ 
+ proc getNimbleFile*(conf: ConfigRef; path: string): string =
+-  ## returns absolute path to nimble file, e.g.: /pathto/cligen.nimble
+-  result = ""
+-  var parents = 0
+-  block packageSearch:
++  when defined(js): discard
++  else:
++    ## returns absolute path to nimble file, e.g.: /pathto/cligen.nimble
++    result = ""
++    var parents = 0
++    block packageSearch:
++      for d in myParentDirs(path):
++        if conf.packageCache.hasKey(d):
++          #echo "from cache ", d, " |", packageCache[d], "|", path.splitFile.name
++          return conf.packageCache[d]
++        inc parents
++        for file in walkFiles(d / "*.nimble"):
++          result = file
++          break packageSearch
++    # we also store if we didn't find anything:
+     for d in myParentDirs(path):
+-      if conf.packageCache.hasKey(d):
+-        #echo "from cache ", d, " |", packageCache[d], "|", path.splitFile.name
+-        return conf.packageCache[d]
+-      inc parents
+-      for file in walkFiles(d / "*.nimble"):
+-        result = file
+-        break packageSearch
+-  # we also store if we didn't find anything:
+-  for d in myParentDirs(path):
+-    #echo "set cache ", d, " |", result, "|", parents
+-    conf.packageCache[d] = result
+-    dec parents
+-    if parents <= 0: break
++      #echo "set cache ", d, " |", result, "|", parents
++      conf.packageCache[d] = result
++      dec parents
++      if parents <= 0: break
+ 
+ proc getPackageName*(conf: ConfigRef; path: string): string =
+   ## returns nimble package name, e.g.: `cligen`
+diff -ruN s1/nimc/pathutils.nim s2/nimc/pathutils.nim
+--- s1/nimc/pathutils.nim	2026-12-04 03:59:09.279624629 +0000
++++ s2/nimc/pathutils.nim	2026-12-04 03:59:09.286683622 +0000
+@@ -24,10 +24,11 @@
+ 
+ proc isEmpty*(x: AnyPath): bool {.inline.} = x.string.len == 0
+ 
+-proc copyFile*(source, dest: AbsoluteFile) =
+-  os.copyFile(source.string, dest.string)
++when not defined(js):
++  proc copyFile*(source, dest: AbsoluteFile) =
++    os.copyFile(source.string, dest.string)
+ 
+-proc removeFile*(x: AbsoluteFile) {.borrow.}
++  proc removeFile*(x: AbsoluteFile) {.borrow.}
+ 
+ proc splitFile*(x: AbsoluteFile): tuple[dir: AbsoluteDir, name, ext: string] =
+   let (a, b, c) = splitFile(x.string)
+@@ -35,15 +36,15 @@
+ 
+ proc extractFilename*(x: AbsoluteFile): string {.borrow.}
+ 
+-proc fileExists*(x: AbsoluteFile): bool {.borrow.}
+-proc dirExists*(x: AbsoluteDir): bool {.borrow.}
++proc fileExists*(x: AbsoluteFile): bool = false
++proc dirExists*(x: AbsoluteDir): bool = false
+ 
+-proc quoteShell*(x: AbsoluteFile): string {.borrow.}
+-proc quoteShell*(x: AbsoluteDir): string {.borrow.}
++proc quoteShell*(x: AbsoluteFile): string = x.string
++proc quoteShell*(x: AbsoluteDir): string = x.string
+ 
+ proc cmpPaths*(x, y: AbsoluteDir): int {.borrow.}
+ 
+-proc createDir*(x: AbsoluteDir) {.borrow.}
++proc createDir*(x: AbsoluteDir) = discard
+ 
+ proc toAbsoluteDir*(path: string): AbsoluteDir =
+   result = if path.isAbsolute: AbsoluteDir(path)
+@@ -101,7 +102,7 @@
+   proc addFileExt*(x: AbsoluteFile; ext: string): AbsoluteFile {.borrow.}
+   proc addFileExt*(x: RelativeFile; ext: string): RelativeFile {.borrow.}
+ 
+-  proc writeFile*(x: AbsoluteFile; content: string) {.borrow.}
++  proc writeFile*(x: AbsoluteFile; content: string) = discard
+ 
+ proc skipHomeDir(x: string): int =
+   when defined(windows):
+diff -ruN s1/nimc/ropes.nim s2/nimc/ropes.nim
+--- s1/nimc/ropes.nim	2026-12-04 03:59:09.277817139 +0000
++++ s2/nimc/ropes.nim	2026-12-04 03:59:09.284593991 +0000
+@@ -38,18 +38,19 @@
+   ## Converts a float to a rope.
+   result = rope($f)
+ 
+-proc writeRope*(f: File, r: Rope) =
+-  ## writes a rope to a file.
+-  write(f, r)
+-
+-proc writeRope*(head: Rope, filename: AbsoluteFile): bool =
+-  var f: File = default(File)
+-  if open(f, filename.string, fmWrite):
+-    writeRope(f, head)
+-    close(f)
+-    result = true
+-  else:
+-    result = false
++when not defined(js):
++  proc writeRope*(f: File, r: Rope) =
++    ## writes a rope to a file.
++    write(f, r)
++
++  proc writeRope*(head: Rope, filename: AbsoluteFile): bool =
++    var f: File = default(File)
++    if open(f, filename.string, fmWrite):
++      writeRope(f, head)
++      close(f)
++      result = true
++    else:
++      result = false
+ 
+ proc prepend*(a: var Rope, b: string) = a = b & a
+ 
+@@ -116,43 +117,44 @@
+ const
+   bufSize = 1024              # 1 KB is reasonable
+ 
+-proc equalsFile*(s: Rope, f: File): bool =
+-  ## returns true if the contents of the file `f` equal `r`.
+-  var
+-    buf: array[bufSize, char] = default(array[bufSize, char])
+-    bpos = buf.len
+-    blen = buf.len
+-    btotal = 0
+-    rtotal = 0
+-
+-  when true:
+-    var spos = 0
+-    rtotal += s.len
+-    while spos < s.len:
+-      if bpos == blen:
+-        # Read more data
+-        bpos = 0
+-        blen = readBuffer(f, addr(buf[0]), buf.len)
+-        btotal += blen
+-        if blen == 0:  # no more data in file
++when not defined(js):
++  proc equalsFile*(s: Rope, f: File): bool =
++    ## returns true if the contents of the file `f` equal `r`.
++    var
++      buf: array[bufSize, char] = default(array[bufSize, char])
++      bpos = buf.len
++      blen = buf.len
++      btotal = 0
++      rtotal = 0
++
++    when true:
++      var spos = 0
++      rtotal += s.len
++      while spos < s.len:
++        if bpos == blen:
++          # Read more data
++          bpos = 0
++          blen = readBuffer(f, addr(buf[0]), buf.len)
++          btotal += blen
++          if blen == 0:  # no more data in file
++            result = false
++            return
++        let n = min(blen - bpos, s.len - spos)
++        # TODO There's gotta be a better way of comparing here...
++        if not equalMem(addr(buf[bpos]), cast[pointer](cast[int](cstring(s))+spos), n):
+           result = false
+           return
+-      let n = min(blen - bpos, s.len - spos)
+-      # TODO There's gotta be a better way of comparing here...
+-      if not equalMem(addr(buf[bpos]), cast[pointer](cast[int](cstring(s))+spos), n):
+-        result = false
+-        return
+-      spos += n
+-      bpos += n
+-
+-  result = readBuffer(f, addr(buf[0]), 1) == 0 and
+-      btotal == rtotal # check that we've read all
+-
+-proc equalsFile*(r: Rope, filename: AbsoluteFile): bool =
+-  ## returns true if the contents of the file `f` equal `r`. If `f` does not
+-  ## exist, false is returned.
+-  var f: File = default(File)
+-  result = open(f, filename.string)
+-  if result:
+-    result = equalsFile(r, f)
+-    close(f)
++        spos += n
++        bpos += n
++
++    result = readBuffer(f, addr(buf[0]), 1) == 0 and
++        btotal == rtotal # check that we've read all
++
++  proc equalsFile*(r: Rope, filename: AbsoluteFile): bool =
++    ## returns true if the contents of the file `f` equal `r`. If `f` does not
++    ## exist, false is returned.
++    var f: File = default(File)
++    result = open(f, filename.string)
++    if result:
++      result = equalsFile(r, f)
++      close(f)
+diff -ruN s1/nph/phlexer.nim s2/nph/phlexer.nim
+--- s1/nph/phlexer.nim	2026-12-04 03:59:09.276838654 +0000
++++ s2/nph/phlexer.nim	2026-12-04 03:59:09.284062190 +0000
+@@ -1170,7 +1170,7 @@
+   tokenEnd(tok, pos - 1)
+ 
+   h = !$h
+-  tok.ident = L.cache.getIdent(cast[cstring](addr(L.buf[L.bufpos])), pos - L.bufpos, h)
++  tok.ident = L.cache.getIdent((when defined(js): L.buf[L.bufpos ..< pos] else: cast[cstring](addr(L.buf[L.bufpos]))), pos - L.bufpos, h)
+   if (tok.ident.id < ord(tokKeywordLow) - ord(tkSymbol)) or
+       (tok.ident.id > ord(tokKeywordHigh) - ord(tkSymbol)):
+     tok.tokType = tkSymbol
+@@ -1184,7 +1184,7 @@
+ proc endOperator(L: var Lexer, tok: var Token, pos: int, hash: Hash) {.inline.} =
+   var h = !$hash
+ 
+-  tok.ident = L.cache.getIdent(cast[cstring](addr(L.buf[L.bufpos])), pos - L.bufpos, h)
++  tok.ident = L.cache.getIdent((when defined(js): L.buf[L.bufpos ..< pos] else: cast[cstring](addr(L.buf[L.bufpos]))), pos - L.bufpos, h)
+   if (tok.ident.id < oprLow) or (tok.ident.id > oprHigh):
+     tok.tokType = tkOpr
+   else:
+diff -ruN s1/nph/phmsgs.nim s2/nph/phmsgs.nim
+--- s1/nph/phmsgs.nim	2026-12-04 03:59:09.276868302 +0000
++++ s2/nph/phmsgs.nim	2026-12-04 03:59:09.284089088 +0000
+@@ -10,7 +10,8 @@
+ #
+ 
+ import
+-  std/[strutils, os, tables, terminal, macros, times],
++  std/[strutils, os, tables, macros, times],
++  "../shim/terminal",
+   std/private/miscdollars,
+   "../nimc"/pathutils,
+   "."/[phlineinfos, phoptions]
+@@ -153,12 +154,16 @@
+ proc fileInfoIdx*(
+     conf: ConfigRef, filename: RelativeFile, isKnownFile: var bool
+ ): FileIndex =
+-  fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), isKnownFile)
++  when defined(js): discard
++  else:
++    fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), isKnownFile)
+ 
+ proc fileInfoIdx*(conf: ConfigRef, filename: RelativeFile): FileIndex =
+-  var dummy: bool
++  when defined(js): discard
++  else:
++    var dummy: bool
+ 
+-  fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), dummy)
++    fileInfoIdx(conf, AbsoluteFile expandFilename(filename.string), dummy)
+ 
+ proc newLineInfo*(fileInfoIdx: FileIndex, line, col: int): TLineInfo =
+   result.fileIndex = fileInfoIdx
+@@ -472,21 +477,16 @@
+     close(f)
+ 
+ proc quit(conf: ConfigRef, msg: TMsgKind) {.gcsafe.} =
+-  if conf.isDefined("nimDebug"):
+-    quitOrRaise(conf, $msg)
+-  elif defined(debug) or msg == errInternal or conf.hasHint(hintStackTrace):
+-    {.gcsafe.}:
+-      if stackTraceAvailable() and isNil(conf.writelnHook):
+-        writeStackTrace()
+-      else:
+-        styledMsgWriteln(
+-          fgRed,
+-          """
+-No stack traceback available
+-To create a stacktrace, rerun compilation with './koch temp $1 <file>', see $2 for details""" %
+-            [conf.command, "intern.html#debugging-the-compiler".createDocLink],
+-          conf.unitSep,
+-        )
++  when defined(js): discard
++  else:
++    if conf.isDefined("nimDebug"):
++      quitOrRaise(conf, $msg)
++    elif defined(debug) or msg == errInternal or conf.hasHint(hintStackTrace):
++      {.gcsafe.}:
++        if stackTraceAvailable() and isNil(conf.writelnHook):
++          writeStackTrace()
++        else:
++          styledMsgWriteln(fgRed, "No stack traceback available", conf.unitSep)
+ 
+   quit 1
+ 
+diff -ruN s1/nph/phoptions.nim s2/nph/phoptions.nim
+--- s1/nph/phoptions.nim	2026-12-04 03:59:09.276880527 +0000
++++ s2/nph/phoptions.nim	2026-12-04 03:59:09.283947527 +0000
+@@ -15,7 +15,7 @@
+ 
+ import ./phlineinfos
+ 
+-from std/terminal import isatty
++from "../shim/terminal" import isatty
+ from std/times import utc, fromUnix, local, getTime, format, DateTime
+ from std/private/globs import nativeToUnixPath
+ when defined(nimPreviewSlimSystem):
+@@ -829,51 +829,59 @@
+       result.string.add ".out"
+ 
+ proc prepareToWriteOutput*(conf: ConfigRef): AbsoluteFile =
+-  ## Create the output directory and returns a full path to the output file
+-  result = conf.absOutFile
++  when defined(js): discard
++  else:
++    ## Create the output directory and returns a full path to the output file
++    result = conf.absOutFile
+ 
+-  createDir result.string.parentDir
++    createDir result.string.parentDir
+ 
+ proc getPrefixDir*(conf: ConfigRef): AbsoluteDir =
+-  ## Gets the prefix dir, usually the parent directory where the binary resides.
+-  ##
+-  ## This is overridden by some tools (namely nimsuggest) via the ``conf.prefixDir``
+-  ## field.
+-  ## This should resolve to root of nim sources, whether running nim from a local
+-  ##  clone or using installed nim, so that these exist: `result/doc/advopt.txt`
+-  ## and `result/lib/system.nim`
+-  if not conf.prefixDir.isEmpty:
+-    result = conf.prefixDir
++  when defined(js): discard
+   else:
+-    let binParent = AbsoluteDir splitPath(getAppDir()).head
+-    when defined(posix):
+-      if binParent == AbsoluteDir"/usr":
+-        result = AbsoluteDir"/usr/lib/nim"
+-      elif binParent == AbsoluteDir"/usr/local":
+-        result = AbsoluteDir"/usr/local/lib/nim"
++    ## Gets the prefix dir, usually the parent directory where the binary resides.
++    ##
++    ## This is overridden by some tools (namely nimsuggest) via the ``conf.prefixDir``
++    ## field.
++    ## This should resolve to root of nim sources, whether running nim from a local
++    ##  clone or using installed nim, so that these exist: `result/doc/advopt.txt`
++    ## and `result/lib/system.nim`
++    if not conf.prefixDir.isEmpty:
++      result = conf.prefixDir
++    else:
++      let binParent = AbsoluteDir splitPath(getAppDir()).head
++      when defined(posix):
++        if binParent == AbsoluteDir"/usr":
++          result = AbsoluteDir"/usr/lib/nim"
++        elif binParent == AbsoluteDir"/usr/local":
++          result = AbsoluteDir"/usr/local/lib/nim"
++        else:
++          result = binParent
+       else:
+         result = binParent
+-    else:
+-      result = binParent
+ 
+ proc setDefaultLibpath*(conf: ConfigRef) =
+-  # set default value (can be overwritten):
+-  if conf.libpath.isEmpty:
+-    # choose default libpath:
+-    var prefix = getPrefixDir(conf)
+-
+-    conf.libpath = prefix / RelativeDir"lib"
+-    # Special rule to support other tools (nimble) which import the compiler
+-    # modules and make use of them.
+-    let realNimPath = findExe("nim")
+-    # Find out if $nim/../../lib/system.nim exists.
+-    let parentNimLibPath = realNimPath.parentDir.parentDir / "lib"
+-    if not fileExists(conf.libpath.string / "system.nim") and
+-        fileExists(parentNimLibPath / "system.nim"):
+-      conf.libpath = AbsoluteDir parentNimLibPath
++  when defined(js): discard
++  else:
++    # set default value (can be overwritten):
++    if conf.libpath.isEmpty:
++      # choose default libpath:
++      var prefix = getPrefixDir(conf)
++
++      conf.libpath = prefix / RelativeDir"lib"
++      # Special rule to support other tools (nimble) which import the compiler
++      # modules and make use of them.
++      let realNimPath = findExe("nim")
++      # Find out if $nim/../../lib/system.nim exists.
++      let parentNimLibPath = realNimPath.parentDir.parentDir / "lib"
++      if not fileExists(conf.libpath.string / "system.nim") and
++          fileExists(parentNimLibPath / "system.nim"):
++        conf.libpath = AbsoluteDir parentNimLibPath
+ 
+ proc canonicalizePath*(conf: ConfigRef, path: AbsoluteFile): AbsoluteFile =
+-  result = AbsoluteFile path.string.expandFilename
++  when defined(js): discard
++  else:
++    result = AbsoluteFile path.string.expandFilename
+ 
+ proc setFromProjectName*(conf: ConfigRef, projectName: string) =
+   try:
+@@ -980,16 +988,18 @@
+ proc completeGeneratedFilePath*(
+     conf: ConfigRef, f: AbsoluteFile, createSubDir: bool = true
+ ): AbsoluteFile =
+-  ## Return an absolute path of a generated intermediary file.
+-  ## Optionally creates the cache directory if `createSubDir` is `true`.
+-  let subdir = getNimcacheDir(conf)
+-  if createSubDir:
+-    try:
+-      createDir(subdir.string)
+-    except OSError:
+-      conf.quitOrRaise "cannot create directory: " & subdir.string
++  when defined(js): discard
++  else:
++    ## Return an absolute path of a generated intermediary file.
++    ## Optionally creates the cache directory if `createSubDir` is `true`.
++    let subdir = getNimcacheDir(conf)
++    if createSubDir:
++      try:
++        createDir(subdir.string)
++      except OSError:
++        conf.quitOrRaise "cannot create directory: " & subdir.string
+ 
+-  result = subdir / RelativeFile f.string.splitPath.tail
++    result = subdir / RelativeFile f.string.splitPath.tail
+ 
+ proc rawFindFile(conf: ConfigRef, f: RelativeFile, suppressStdlib: bool): AbsoluteFile =
+   for it in conf.searchPaths:
+@@ -1052,100 +1062,106 @@
+   search(conf.lazyPaths)
+ 
+ proc findFile*(conf: ConfigRef, f: string, suppressStdlib = false): AbsoluteFile =
+-  if f.isAbsolute:
+-    result =
+-      if f.fileExists:
+-        AbsoluteFile(f)
+-      else:
+-        AbsoluteFile""
++  when defined(js): discard
+   else:
+-    result = rawFindFile(conf, RelativeFile f, suppressStdlib)
+-    if result.isEmpty:
+-      result = rawFindFile(conf, RelativeFile f.toLowerAscii, suppressStdlib)
++    if f.isAbsolute:
++      result =
++        if f.fileExists:
++          AbsoluteFile(f)
++        else:
++          AbsoluteFile""
++    else:
++      result = rawFindFile(conf, RelativeFile f, suppressStdlib)
+       if result.isEmpty:
+-        result = rawFindFile2(conf, RelativeFile f)
++        result = rawFindFile(conf, RelativeFile f.toLowerAscii, suppressStdlib)
+         if result.isEmpty:
+-          result = rawFindFile2(conf, RelativeFile f.toLowerAscii)
++          result = rawFindFile2(conf, RelativeFile f)
++          if result.isEmpty:
++            result = rawFindFile2(conf, RelativeFile f.toLowerAscii)
+ 
+-  patchModule(conf)
++    patchModule(conf)
+ 
+ proc findModule*(conf: ConfigRef, modulename, currentModule: string): AbsoluteFile =
+-  # returns path to module
+-  var m = addFileExt(modulename, NimExt)
+-  var hasRelativeDot = false
+-  if m.startsWith(pkgPrefix):
+-    result = findFile(conf, m.substr(pkgPrefix.len), suppressStdlib = true)
++  when defined(js): discard
+   else:
+-    if m.startsWith(stdPrefix):
+-      let stripped = m.substr(stdPrefix.len)
+-      for candidate in stdlibDirs:
+-        let path = (conf.libpath.string / candidate / stripped)
+-        if fileExists(path):
+-          result = AbsoluteFile path
+-
+-          break
+-    else: # If prefixed with std/ why would we add the current module path!
+-      let currentPath = currentModule.splitFile.dir
+-
+-      result = AbsoluteFile currentPath / m
+-      if m.startsWith('.') and not fileExists(result):
+-        result = AbsoluteFile ""
+-        hasRelativeDot = true
++    # returns path to module
++    var m = addFileExt(modulename, NimExt)
++    var hasRelativeDot = false
++    if m.startsWith(pkgPrefix):
++      result = findFile(conf, m.substr(pkgPrefix.len), suppressStdlib = true)
++    else:
++      if m.startsWith(stdPrefix):
++        let stripped = m.substr(stdPrefix.len)
++        for candidate in stdlibDirs:
++          let path = (conf.libpath.string / candidate / stripped)
++          if fileExists(path):
++            result = AbsoluteFile path
++
++            break
++      else: # If prefixed with std/ why would we add the current module path!
++        let currentPath = currentModule.splitFile.dir
++
++        result = AbsoluteFile currentPath / m
++        if m.startsWith('.') and not fileExists(result):
++          result = AbsoluteFile ""
++          hasRelativeDot = true
+ 
+-    if not fileExists(result) and not hasRelativeDot:
+-      result = findFile(conf, m)
++      if not fileExists(result) and not hasRelativeDot:
++        result = findFile(conf, m)
+ 
+-  patchModule(conf)
++    patchModule(conf)
+ 
+ proc findProjectNimFile*(conf: ConfigRef, pkg: string): string =
+-  const extensions = [".nims", ".cfg", ".nimcfg", ".nimble"]
++  when defined(js): discard
++  else:
++    const extensions = [".nims", ".cfg", ".nimcfg", ".nimble"]
+ 
+-  var
+-    candidates: seq[string] = @[]
+-    dir = pkg
+-    prev = dir
+-    nimblepkg = ""
+-
+-  let pkgname = pkg.lastPathPart()
+-  while true:
+-    for k, f in os.walkDir(dir, relative = true):
+-      if k == pcFile and f != "config.nims":
+-        let (_, name, ext) = splitFile(f)
+-        if ext in extensions:
+-          let x = changeFileExt(dir / name, ".nim")
+-          if fileExists(x):
+-            candidates.add x
+-
+-          if ext == ".nimble":
+-            if nimblepkg.len == 0:
+-              nimblepkg = name
+-              # Since nimble packages can have their source in a subfolder,
+-              # check the last folder we were in for a possible match.
+-              if dir != prev:
+-                let x = prev / x.extractFilename()
+-                if fileExists(x):
+-                  candidates.add x
+-            else:
+-              # If we found more than one nimble file, chances are that we
+-              # missed the real project file, or this is an invalid nimble
+-              # package. Either way, bailing is the better choice.
+-              return ""
+-
+-    let pkgname = if nimblepkg.len > 0: nimblepkg else: pkgname
+-
+-    for c in candidates:
+-      if pkgname in c.extractFilename():
+-        return c
+-
+-    if candidates.len > 0:
+-      return candidates[0]
+-
+-    prev = dir
+-    dir = parentDir(dir)
+-    if dir == "":
+-      break
++    var
++      candidates: seq[string] = @[]
++      dir = pkg
++      prev = dir
++      nimblepkg = ""
++
++    let pkgname = pkg.lastPathPart()
++    while true:
++      for k, f in os.walkDir(dir, relative = true):
++        if k == pcFile and f != "config.nims":
++          let (_, name, ext) = splitFile(f)
++          if ext in extensions:
++            let x = changeFileExt(dir / name, ".nim")
++            if fileExists(x):
++              candidates.add x
++
++            if ext == ".nimble":
++              if nimblepkg.len == 0:
++                nimblepkg = name
++                # Since nimble packages can have their source in a subfolder,
++                # check the last folder we were in for a possible match.
++                if dir != prev:
++                  let x = prev / x.extractFilename()
++                  if fileExists(x):
++                    candidates.add x
++              else:
++                # If we found more than one nimble file, chances are that we
++                # missed the real project file, or this is an invalid nimble
++                # package. Either way, bailing is the better choice.
++                return ""
++
++      let pkgname = if nimblepkg.len > 0: nimblepkg else: pkgname
++
++      for c in candidates:
++        if pkgname in c.extractFilename():
++          return c
++
++      if candidates.len > 0:
++        return candidates[0]
++
++      prev = dir
++      dir = parentDir(dir)
++      if dir == "":
++        break
+ 
+-  return ""
++    return ""
+ 
+ proc canonicalImportAux*(conf: ConfigRef, file: AbsoluteFile): string =
+   ##[
