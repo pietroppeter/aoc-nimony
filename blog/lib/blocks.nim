@@ -184,3 +184,31 @@ newNbBlock(NbPosts):
 
 template nbPosts*(tposts: seq[PostMeta]) =
   nb.add newNbPosts(posts = tposts)
+
+# ------------------------------------------------------------------ nph, the formatter
+
+newNbBlock(NbFormat):
+  file: string      ## the sample's path, shown in the caption
+  code: string
+  formatted: string ## nph's output, or its error
+  failed: bool
+  toHtml:
+    var s = &"""<figure class="run"><figcaption><b>Before</b><span>{esc(blk.file)}</span></figcaption>"""
+    s.add &"""<pre><code class="nim hljs">{highlightNim(blk.code.strip(leading = false))}</code></pre></figure>"""
+    if blk.failed:
+      s.add &"""<figure class="run"><figcaption><b>nph says</b><span>the app's Format button, run when this page was built</span></figcaption><pre class="out fail">{esc(blk.formatted.strip(leading = false))}</pre></figure>"""
+    else:
+      s.add &"""<figure class="run"><figcaption><b>After Format</b><span>the app's nph, run when this page was built</span></figcaption>"""
+      s.add &"""<pre><code class="nim hljs">{highlightNim(blk.formatted.strip(leading = false))}</code></pre></figure>"""
+    s
+
+proc nphRun*(dir, name: string): NbFormat =
+  ## formats `<dir>/<name>.nim` with app/assets/nph.js.gz (tools/nph/fmt.mjs, needs node)
+  let src = dir / name & ".nim"
+  let root = dir.parentDir.parentDir.parentDir
+  let (output, code) = execCmdEx("node " & quoteShell(root / "tools/nph/fmt.mjs") & " < " & quoteShell(src))
+  newNbFormat(file = src.relativePath(dir.parentDir), code = readFile(src), formatted = output, failed = code != 0)
+
+template nbFormat*(name: string) =
+  ## A sample, `snippets/<post>/<name>.nim`, before and after the app's Format button (nph).
+  nb.add nphRun(nb.snippetDir, name)
