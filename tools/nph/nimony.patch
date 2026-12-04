@@ -1,0 +1,134 @@
+diff -ruN s0/nimc/parser.nim s1/nimc/parser.nim
+--- s0/nimc/parser.nim	2026-12-04 03:59:09.270838714 +0000
++++ s1/nimc/parser.nim	2026-12-04 03:59:09.282619367 +0000
+@@ -2245,7 +2245,7 @@
+   if p.tok.tokType == tkComment:
+     skipComment(p, result)
+ 
+-  if p.tok.indent < 0:
++  if p.tok.indent < 0 and p.tok.tokType != tkOf: # `concept of A, B` has no params
+     var args = newNodeP(nkArgList, p)
+     result.add(args)
+     args.add(p.parseTypeClassParam)
+@@ -2273,7 +2273,7 @@
+     skipComment(p, result)
+   # an initial IND{>} HAS to follow:
+   if not realInd(p):
+-    if result.isNewStyleConcept:
++    if result.isNewStyleConcept and result[^1].kind == nkEmpty: # `concept of A` may have no body (Nimony)
+       parMessage(p, "routine expected, but found '$1' (empty new-styled concepts are not allowed)", p.tok)
+     result.add(p.emptyNode)
+   else:
+diff -ruN s0/nph/phparser.nim s1/nph/phparser.nim
+--- s0/nph/phparser.nim	2026-12-04 03:59:09.274880463 +0000
++++ s1/nph/phparser.nim	2026-12-04 03:59:09.281295048 +0000
+@@ -1430,6 +1430,7 @@
+   result = newNodeP(nkForStmt, p)
+   if p.tok.tokType == tkParLe:
+     result.add(parseVarTuple(p))
++    result[^1].add(p.emptyNode) # no value: same shape as a nested var tuple
+   else:
+     var a = identWithPragma(p)
+     result.add(a)
+@@ -1439,6 +1440,7 @@
+       optInd(p, a)
+       if p.tok.tokType == tkParLe:
+         result.add(parseVarTuple(p))
++        result[^1].add(p.emptyNode) # no value: same shape as a nested var tuple
+         break
+       a = identWithPragma(p)
+       result.add(a)
+@@ -2310,8 +2312,25 @@
+   #|             | IND{=} objectBranches)
+   result = newNodeP(nkRecCase, p)
+   splitLookahead(p, result, clMid)
+-  getTokNoInd(p)
+-  var a = parseIdentColonEquals(p, {withPragma})
++  getTok(p)
++  var a: PNode
++  if p.tok.tokType != tkOf:
++    # Nimony-style sum type: `case` followed directly by the `of` branches
++    if p.tok.indent >= 0:
++      parMessage(p, errInvalidIndentation)
++  if p.tok.tokType in {tkSymbol, tkAccent}:
++    a = parseIdentColonEquals(p, {withPragma})
++  else:
++    a = newNodeP(nkIdentDefs, p)
++    if p.tok.tokType == tkCurlyDotLe:
++      var prag = newNodeP(nkPragmaExpr, p)
++      prag.add(p.emptyNode)
++      prag.add(parsePragma(p))
++      a.add(prag)
++    else:
++      a.add(p.emptyNode)
++    a.add(p.emptyNode)
++    a.add(p.emptyNode)
+   splitLookahead(p, result, clMid)
+   result.add(a)
+   if p.tok.tokType == tkColon:
+@@ -2428,7 +2447,7 @@
+   result = newNodeP(nkTypeClassTy, p)
+   getTok(p)
+ 
+-  if p.tok.indent < 0:
++  if p.tok.indent < 0 and p.tok.tokType != tkOf: # `concept of A, B` has no params
+     var args = newNodeP(nkArgList, p)
+     result.add(args)
+     args.add(p.parseTypeClassParam)
+@@ -2455,7 +2474,7 @@
+     result.add(p.emptyNode)
+   # an initial IND{>} HAS to follow:
+   if not realInd(p):
+-    if result.isNewStyleConcept:
++    if result.isNewStyleConcept and result[^1].kind == nkEmpty: # `concept of A` may have no body (Nimony)
+       parMessage(
+         p,
+         "routine expected, but found '$1' (empty new-styled concepts are not allowed)",
+@@ -2528,9 +2547,15 @@
+       break
+     getTok(p)
+     splitLookahead(p, a, clPostfix)
+-  result.add(p.emptyNode) # no type desc
+   optPar(p)
+   eat(p, tkParRi)
++  if p.tok.tokType == tkColon:
++    # typed tuple unpacking: `let (a, b): (int, int) = ...`
++    getTok(p)
++    optInd(p, result)
++    result.add(parseTypeDesc(p, fullExpr = true))
++  else:
++    result.add(p.emptyNode) # no type desc
+   setEndInfo()
+ 
+ proc parseVariable(p: var Parser): PNode =
+diff -ruN s0/nph/phrenderer.nim s1/nph/phrenderer.nim
+--- s0/nph/phrenderer.nim	2026-12-04 03:59:09.275272301 +0000
++++ s1/nph/phrenderer.nim	2026-12-04 03:59:09.281401090 +0000
+@@ -1735,9 +1735,17 @@
+       gsubOptNL(g, n[^1], flags = {sfSkipDo})
+   of nkVarTuple:
+     if n[^1].kind == nkEmpty:
+-      glist(g, n, tkParLe, theEnd = -2, flags = {lfLongSepAtEnd})
++      # nested or `for` var tuple: [names..., type, empty value]
++      glist(g, n, tkParLe, theEnd = -3, flags = {lfLongSepAtEnd})
++      if n[^2].kind != nkEmpty:
++        putWithSpace(g, tkColon, ":")
++        gsub(g, n[^2])
+     else:
+       glist(g, n, tkParLe, extra = len(" = "), theEnd = -3, flags = {lfLongSepAtEnd})
++      if n[^2].kind != nkEmpty:
++        # typed tuple unpacking: `let (a, b): (int, int) = ...`
++        putWithSpace(g, tkColon, ":")
++        gsub(g, n[^2])
+       optSpace(g)
+       putWithSpace(g, tkEquals, "=")
+       gmids(g, n, true, true)
+@@ -1979,7 +1987,7 @@
+       dedent(g)
+   of nkOfInherit:
+     putWithSpace(g, tkOf, "of")
+-    gsub(g, n[0])
++    gcomma(g, n) # `concept of A, B` has several parents
+   of nkProcTy:
+     if n.len > 0:
+       gprefixes(g, n[0])

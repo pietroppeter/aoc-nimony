@@ -1,0 +1,4 @@
+{"left": 12, "op": "+", "right": 99}
+Parse error at line 1, column 5: expected whitespace
+  12 +
+      ^

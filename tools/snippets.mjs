@@ -3,7 +3,8 @@
 // Usage: node tools/snippets.mjs blog/snippets/<post>/*.nim   (from the repo root, after dist/ is built)
 // For `x.nim` it writes `x.out`: stdout, then "exit code N" and stderr when the run fails,
 // or "compile error" and the message. Posts include both files at build time. A sample meant
-// not to compile starts with the line `# expect: compile error`.
+// not to compile starts with the line `# expect: compile error`. If `x.input` exists it is the
+// program's input.txt. It also writes `x.url`: a share link that opens the sample in the app.
 import http from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
@@ -33,7 +34,10 @@ await page.evaluate(() => new Promise((ok, ko) => {
 let failed = 0;
 for (const f of files) {
   const code = await readFile(f, "utf8");
-  const out = await page.evaluate((code) => new Promise((ok) => {
+  let input = null;
+  try { input = await readFile(f.replace(/\.nim$/, ".input"), "utf8"); } catch {}
+  const files = input === null ? {} : { "input.txt": input };
+  const out = await page.evaluate(([code, files]) => new Promise((ok) => {
     const id = Math.random();
     window.__w.onmessage = (e) => {
       const m = e.data; if (m.id !== id) return;
@@ -44,12 +48,21 @@ for (const f of files) {
           if (x.data.type === "out") text += x.data.text;
           if (x.data.type === "done") { r.terminate(); ok(text + (x.data.code ? `exit code ${x.data.code}\n${x.data.stderr || ""}` : "")); }
         };
-        r.postMessage({ type: "run", id, wasm: m.wasm, files: {} });
+        r.postMessage({ type: "run", id, wasm: m.wasm, files });
       }
     };
     window.__w.postMessage({ type: "compile", id, code });
-  }), code);
+  }), [code, files]);
   await writeFile(f.replace(/\.nim$/, ".out"), out);
+  // the app's share format (payload in app.nim) packed as packShare in index.src.html does
+  const shared = "aoc-nimony 1\nby devlog\nday 2024 1\ncode\n" + code.replace(/^# expect: compile error\n/, "");
+  const url = "https://pietroppeter.github.io/aoc-nimony/#s=" + await page.evaluate(async (text) => {
+    const z = new Blob([new TextEncoder().encode(text)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+    const b = new Uint8Array(await new Response(z).arrayBuffer());
+    let bin = ""; for (const x of b) bin += String.fromCharCode(x);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }, shared);
+  await writeFile(f.replace(/\.nim$/, ".url"), url + "\n");
   const bad = out.startsWith("compile error") !== code.startsWith("# expect: compile error");
   if (bad) failed++;
   console.log((bad ? "✗ " : "✓ ") + f);

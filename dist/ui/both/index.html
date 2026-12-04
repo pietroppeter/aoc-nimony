@@ -206,6 +206,7 @@ h3.case{font-size:16px;margin:18px 2px 4px;display:flex;gap:8px;align-items:base
 h3.case .tick{color:var(--good)}h3.case .cross{color:var(--bad)}
 details.out summary{font-size:13px;color:var(--muted);font-weight:700;margin:8px 2px 4px;cursor:pointer;min-height:32px}
 /* sharing */
+.fmtmsg{margin:6px 2px 0;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:8px;background:var(--paper);font:12px/1.4 var(--mono);white-space:pre-wrap;overflow-x:auto;max-height:9em;overflow-y:auto}
 .edtools .share{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .shared-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 8px}
 .shared-head b{font-size:18px}
@@ -359,7 +360,8 @@ dialog.rv-sheet[open] { animation: rv-down .2s ease-out; }
     <div class="gut"><div id="gut">1</div></div>
     <div class="layer"><pre id="hl" aria-hidden="true"></pre><div class="sel-layer" id="sel-layer" hidden><div id="sel-in"></div></div><textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Nimony code"></textarea></div>
   </div>
-  <div class="edtools"><span class="uisel"><button data-sel-start hidden>Select</button><label>Editor <select id="ui-pick" aria-label="Editor UI"><option value="">classic</option><option value="lines">lines</option><option value="strip">strip</option><option value="lines strip">lines + strip</option></select></label></span><span><button data-act="sharesheet" class="share">Share</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  <div class="edtools"><span class="uisel"><button data-sel-start hidden>Select</button><label>Editor <select id="ui-pick" aria-label="Editor UI"><option value="">classic</option><option value="lines">lines</option><option value="strip">strip</option><option value="lines strip">lines + strip</option></select></label></span><span><button data-act="sharesheet" class="share">Share</button> <button data-format title="Format the code with nph">Format</button> <button data-copy-editor>Copy code</button> <button data-act="template">New from template</button></span></div>
+  <div class="fmtmsg" id="fmt-msg" role="status" hidden></div>
   </div>
 </section>
 <div class="sheet" id="sheet" hidden><div class="sheet-card" id="sheet-body" role="dialog" aria-modal="true"></div></div>
@@ -507,7 +509,7 @@ jorogumo w --host-imports …        # relink: syscalls become wasm imports</cod
 </nav>
 
 <script>
-const SIZES = {"cache.pack.gz.b64.txt": 2954896, "shoggoth.wasm.gz.b64.txt": 1106348, "src.pack.gz.b64.txt": 1243608, "jorogumo.wasm.gz.b64.txt": 362788, "nifler2.wasm.gz.b64.txt": 228580, "nimsem.wasm.gz.b64.txt": 1381628};
+const SIZES = {"cache.pack.gz.b64.txt": 3025276, "shoggoth.wasm.gz.b64.txt": 1106348, "nph.js.gz.b64.txt": 286288, "src.pack.gz.b64.txt": 1253384, "jorogumo.wasm.gz.b64.txt": 362788, "nifler2.wasm.gz.b64.txt": 228580, "nimsem.wasm.gz.b64.txt": 1381628};
 {
 const $ = (id) => document.getElementById(id);
 // a UI branch page lives at ui/<name>/ and finds the app's files two folders up
@@ -1046,6 +1048,42 @@ document.addEventListener("click", (ev) => {
   if (b.dataset.act === "pasteaoc") { pasteAocButton(); return; }
   act(b.dataset.act);
 });
+// Format: nph (github.com/arnetheduck/nph) compiled to JS, loaded on the first tap.
+// After formatting, the button offers "Undo format" until the code is edited again.
+let nphLoad = null, preFormat = null;
+function loadNph() {
+  if (!nphLoad) nphLoad = (async () => {
+    const { gunzip } = await import(ROOT ? ROOT + "pack.js" : "./pack.js");
+    const b64 = await fetch(ROOT + "assets/nph.js.gz.b64.txt").then((r) => r.text());
+    const bytes = await gunzip(Uint8Array.fromBase64 ? Uint8Array.fromBase64(b64) : Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));
+    await new Promise((ok, fail) => { const s = document.createElement("script"); s.src = url; s.onload = ok; s.onerror = fail; document.head.appendChild(s); });
+    return window.nphFormatImpl;
+  })().catch((e) => { nphLoad = null; throw e; });
+  return nphLoad;
+}
+function fmtButton(text) { for (const b of document.querySelectorAll("[data-format]")) b.textContent = text; }
+function fmtMsg(text) { const m = $("fmt-msg"); m.textContent = text; m.hidden = !text; if (text) m.scrollIntoView({ block: "center", behavior: "smooth" }); }
+function setCode(code) {
+  const top = ed.scrollTop;
+  if (typeof undoStack !== "undefined") { undoStack.push({ v: ed.value, a: 0, b: 0 }); if (undoStack.length > 100) undoStack.shift(); }
+  H.value("editor", code); ed.scrollTop = top; syncScroll(); queueSave();
+}
+async function formatCode() {
+  if (ed.readOnly) return;
+  if (preFormat !== null) { const old = preFormat; preFormat = null; setCode(old); fmtButton("Format"); fmtMsg(""); return; }
+  fmtButton("Formatting…");
+  try {
+    const nph = await loadNph();
+    const t0 = performance.now(), src = ed.value, r = nph(src);
+    if (r[0] !== "O") { fmtButton("Format"); fmtMsg("Not formatted:\n" + r.slice(1).trim().replace(/^\((\d+), (\d+)\) Error: /gm, "line $1:$2 ")); return; }
+    const out = src.endsWith("\n") ? r.slice(1) : r.slice(1).replace(/\n$/, "");
+    if (out === src) { fmtButton("Format"); fmtMsg("Already formatted (" + Math.round(performance.now() - t0) + " ms)."); setTimeout(() => fmtMsg(""), 2500); return; }
+    preFormat = src; setCode(out); fmtButton("Undo format"); fmtMsg("");
+  } catch (e) { fmtButton("Format"); fmtMsg("The formatter did not load: " + e.message); }
+}
+document.addEventListener("click", (ev) => { if (ev.target.closest("[data-format]")) formatCode(); });
+ed.addEventListener("input", () => { if (preFormat !== null) { preFormat = null; fmtButton("Format"); } });
 // inputs to keep: the example cards are re-rendered, so listen on the document
 document.addEventListener("input", (ev) => { if (ev.target.matches && ev.target.matches("[data-save]")) queueSave(); });
 let searchTimer = null;

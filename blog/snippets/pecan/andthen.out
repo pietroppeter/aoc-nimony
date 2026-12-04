@@ -1,0 +1,4 @@
+["a", "b", "c"]
+Parse error at line 1, column 8: expected a letter
+  6:abcde
+         ^
