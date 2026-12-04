@@ -777,7 +777,7 @@ Tap **Test** to run on the examples you pasted in **Input**, **Input** to run on
 4   3
 ```
 
-The numbers after `example` are the expected answers for part 1 and part 2 (`-` or nothing when not known yet). Examples pasted this way replace the ones in **Input**. Each code block of the puzzle text also has **Use as example**.
+The numbers after `example` are the expected answers for part 1 and part 2 (`-` or nothing when not known yet). Examples pasted this way replace the ones in **Input**. A first line `@@ day 2026 3` says which day it is for. The same text also travels as a link, `#p=` followed by the text deflated and base64url-encoded (`tools/puzzleurl.nim` in the repo makes one): opening it loads the puzzle text and examples. Each code block of the puzzle text also has **Use as example**.
 
 ## Sharing
 **Share** under the editor makes a link with your code and your name (set once, kept in this browser). Whoever opens it sees the code read only and can run it on their own input. **Fork to edit** copies it into their own day. Tapping a line number leaves a note or a question; **Send notes** makes a new link with the code and every note, to send back, or copies the discussion as Markdown.
@@ -1346,6 +1346,16 @@ proc act() {.exportc: "act".} =
     importPuzzle(toInt(a.word(1), st.year), max(1, min(25, toInt(a.word(2), st.day))))
     allStats()
   of "useexample": useExample(toInt(a.word(1)))
+  of "dayexamples":
+    # a puzzle link with only examples: go to its day, then set them
+    if st.viewing: leaveView()
+    saveAll()
+    let y = toInt(a.word(1), st.year)
+    if y >= 2015: st.year = y
+    st.day = max(1, min(25, toInt(a.word(2), st.day)))
+    loadDay()
+    discard setExamples()
+    showTab("input")
   of "setexamples":
     if st.viewing: leaveView()
     let n = setExamples()
