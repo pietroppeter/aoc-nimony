@@ -683,15 +683,24 @@ function pasteFormat(text) {
   return { puzzle: parts[0], examples: ex.join("\x1e") };
 }
 function pasteAoc(html, text) {
-  let examples = "";
+  let examples = "", year = 0, day = 0;
+  // an optional first line `@@ day <year> <day>` says which day the text and examples are for
+  const dm = (text || "").match(/^@@[ \t]*day[ \t]+(\d+)[ \t]+(\d+)[ \t]*\n?/);
+  if (dm) { year = +dm[1]; day = +dm[2]; text = text.slice(dm[0].length); html = ""; }
   if (/^@@[ \t]*example\b/m.test(text || "")) {
     const f = pasteFormat(text); examples = f.examples; text = f.puzzle; html = "";
-    if (!AOC_DAY.test(text)) { H.pending = { html: "", input: "", examples }; act("setexamples"); return true; }
+  }
+  if (dm || examples) {
+    if (!text.trim()) {
+      H.pending = { html: "", input: "", examples };
+      act(day ? "dayexamples " + year + " " + day : "setexamples"); return true;
+    }
+    if (!AOC_DAY.test(text) && day) text = "--- Day " + day + ": ---\n\n" + text;
   }
   const p = (html && aocFromHtml(html)) || aocFromText(text || "");
   if (!p) { H.text("puzzle-msg", "That does not look like an AoC puzzle page: open the day, Select all, Copy, then paste here."); return false; }
   H.pending = { html: p.html, input: "", examples };
-  act("aoc " + aocYear(html || "", text || "") + " " + p.d);
+  act("aoc " + (year || aocYear(html || "", text || "")) + " " + (day || p.d));
   return true;
 }
 window.addEventListener("paste", (ev) => {
@@ -730,6 +739,12 @@ function openHash() {
       H.pending = { html: sanitizeAoc(String(o.html || "")), input: String(o.input || ""), examples: "" };
       H.clearHash(); act("aoc " + (o.y | 0) + " " + (o.d | 0));
     }, () => act("badlink The puzzle import was cut short; try the bookmark again."));
+    return;
+  }
+  // a puzzle link: the paste format (puzzle text, `@@ day`, `@@ example` blocks), deflated, base64url
+  const q = location.hash.match(/^#p=([A-Za-z0-9_-]+)/);
+  if (q) {
+    unpackShare(q[1]).then((t) => { H.clearHash(); pasteAoc("", t); }, () => act("badlink The puzzle link was cut short; copy it again."));
     return;
   }
   const m = location.hash.match(/^#s=([A-Za-z0-9_-]+)/); if (!m) return;

@@ -24,6 +24,7 @@ License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claud
 | `dist/` | the built page, committed; `.github/workflows/pages.yml` deploys it to GitHub Pages on every push to main |
 | `examples/` | solutions used as tests |
 | `blog/` | the devlog: dated nimib posts built into `dist/blog/` ([blog/README.md](blog/README.md)), live at https://pietroppeter.github.io/aoc-nimony/blog/ |
+| `tools/puzzleurl.nim` | `puzzleurl FILE`: a link that opens the app with a day's puzzle text and examples (`#p=`, the paste format deflated and base64url-encoded); see the file's header for the format |
 | `tools/snippets.mjs` | runs the devlog's Nimony samples with the app itself (headless Chromium) and saves their output |
 
 ## Build
