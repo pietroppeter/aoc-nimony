@@ -1,0 +1,4 @@
+"dog"
+Parse error at line 1, column 1: expected "cat" or "dog"
+  cow
+  ^

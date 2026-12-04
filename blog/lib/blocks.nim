@@ -102,10 +102,12 @@ newNbBlock(NbRun):
   code: string
   output: string
   failed: bool
+  url: string       ## a share link that opens the sample in the app, or ""
   toHtml:
     let cls = if blk.lang == "nim2": "run nim2" else: "run"
     let outCls = if blk.failed: "out fail" else: "out"
-    var s = &"""<figure class="{cls}"><figcaption><b>{inlineMd(blk.label)}</b><span>{esc(blk.file)}</span></figcaption>"""
+    let tryIt = if blk.url.len > 0: &"""<a class="try" href="{esc(blk.url)}">Open in the app</a>""" else: ""
+    var s = &"""<figure class="{cls}"><figcaption><b>{inlineMd(blk.label)}</b><span>{esc(blk.file)}</span>{tryIt}</figcaption>"""
     s.add &"""<pre><code class="nim hljs">{highlightNim(blk.code.strip(leading = false))}</code></pre>"""
     if blk.output.len > 0:
       s.add &"""<pre class="{outCls}">{esc(blk.output.strip(leading = false))}</pre>"""
@@ -121,15 +123,18 @@ proc nimonyRun*(dir, name: string): NbRun =
   if not fileExists(outFile):
     quit "no output for " & src & ": run node tools/snippets.mjs on it"
   let output = readFile(outFile)
+  let urlFile = dir / name & ".url"
   newNbRun(lang = "nimony", label = "Nimony, compiled and run by the app",
     file = src.relativePath(dir.parentDir), code = readFile(src), output = output,
-    failed = output.startsWith("compile error") or output.contains("exit code "))
+    failed = output.startsWith("compile error") or output.contains("exit code "),
+    url = (if fileExists(urlFile): readFile(urlFile).strip else: ""))
 
 proc nim2Run*(dir, name: string): NbRun =
   let src = dir / "nim2" / name & ".nim"
   let (output, code) = execCmdEx("nim r --hints:off --warnings:off " & quoteShell(src))
   newNbRun(lang = "nim2", label = "Nim " & NimVersion & ", run when this page was built",
-    file = src.relativePath(dir.parentDir), code = readFile(src), output = output, failed = code != 0)
+    file = src.relativePath(dir.parentDir), code = readFile(src), output = output, failed = code != 0,
+    url = "")
 
 template nbNimony*(name: string) =
   ## A Nimony sample, `snippets/<post>/<name>.nim`, with the output the AoC app itself gave
@@ -139,6 +144,55 @@ template nbNimony*(name: string) =
 template nbNim2*(name: string) =
   ## A Nim 2 sample, `snippets/<post>/nim2/<name>.nim`, run with Nim 2 when the page is built.
   nb.add nim2Run(nb.snippetDir, name)
+
+proc highlightPossum*(code: string): string =
+  ## A small highlighter for Possum: strings, numbers, `UpperCamelCase` values and operators.
+  var i = 0
+  template span(cls: string; a, b: int) =
+    result.add "<span class=\"hljs-" & cls & "\">" & esc(code[a ..< b]) & "</span>"
+  while i < code.len:
+    let c = code[i]
+    if c in {'"', '\''}:
+      var j = i + 1
+      while j < code.len and code[j] != c:
+        if code[j] == '\\': inc j
+        inc j
+      span("string", i, min(j + 1, code.len))
+      i = j + 1
+    elif c in {'0'..'9'}:
+      var j = i
+      while j < code.len and code[j] in {'0'..'9', '.'}: inc j
+      span("number", i, j)
+      i = j
+    elif c in {'A'..'Z'}:
+      var j = i
+      while j < code.len and code[j] in {'a'..'z', 'A'..'Z', '0'..'9', '_'}: inc j
+      span("type", i, j)
+      i = j
+    elif c in {'a'..'z', '_'}:
+      var j = i
+      while j < code.len and code[j] in {'a'..'z', 'A'..'Z', '0'..'9', '_'}: inc j
+      result.add esc(code[i ..< j])
+      i = j
+    elif c in {'>', '<', '|', '&', '$', '?', ':', '+', '*', '-', '='}:
+      var j = i
+      while j < code.len and code[j] in {'>', '<', '|', '&', '$', '?', ':', '+', '*', '-', '='}: inc j
+      span("keyword", i, j)
+      i = j
+    else:
+      result.add esc($c)
+      inc i
+
+newNbBlock(NbOther):
+  lang: string      ## the language's name, shown in the caption
+  code: string      ## shown as plain text: not Nim, not run here
+  toHtml:
+    let code = highlightPossum(blk.code.strip(chars = {'\n'}))
+    &"""<figure class="run other"><figcaption><b>{esc(blk.lang)}</b><span>not run here</span></figcaption><pre><code class="hljs">{code}</code></pre></figure>"""
+
+template nbOther*(tlang, tcode: string) =
+  ## Code in another language (a Possum parser, say), quoted for comparison.
+  nb.add newNbOther(lang = tlang, code = tcode)
 
 # ------------------------------------------------------------------ posts and the index
 
