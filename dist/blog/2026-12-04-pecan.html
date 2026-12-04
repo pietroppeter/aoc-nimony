@@ -841,7 +841,7 @@ app itself, and each one has an <em>Open in the app</em> link. Getting there too
 for Nimony bugs, described at the end.</li>
 </ul>
 </div>
-<nav class="toc" id="toc"><span class="toc-label">Contents</span><ol><li><a href="#possum">Possum, and why a Nimony version</a></li><li><a href="#basics">The basics: literals, ranges, greed and failure</a></li><li><a href="#stdlib">The standard library</a></li><li><a href="#composing">Composing parsers</a></li><li><a href="#defining">Defining parsers</a></li><li><a href="#more">A few more standard library parsers</a></li><li><a href="#day1">Puzzling with pecan: 2022 day 1</a></li><li><a href="#day13">Puzzling with pecan: 2022 day 13</a></li><li><a href="#mine">My 2024 parsers, ported</a></li><li><a href="#app">Using pecan in the app</a></li><li><a href="#inside">How pecan is built</a></li><li><a href="#nimony">What Nimony taught me on the way</a></li><li><a href="#differences">pecan and Possum: what differs</a></li><li><a href="#name">Why pecan</a></li><li><a href="#sources">Sources</a></li></ol></nav>
+<nav class="toc" id="toc"><span class="toc-label">Contents</span><ol><li><a href="#possum">Possum, and why a Nimony version</a></li><li><a href="#basics">The basics: literals, ranges, greed and failure</a></li><li><a href="#stdlib">The standard library</a></li><li><a href="#composing">Composing parsers</a></li><li><a href="#defining">Defining parsers</a></li><li><a href="#more">A few more standard library parsers</a></li><li><a href="#day1">Puzzling with pecan: 2022 day 1</a></li><li><a href="#day13">Puzzling with pecan: 2022 day 13</a></li><li><a href="#mine">My 2024 parsers, ported</a></li><li><a href="#app">Using pecan in the app</a></li><li><a href="#idiomatic">A more idiomatic Nim API?</a></li><li><a href="#reference">Reference: every parser, with an example</a></li><li><a href="#inside">How pecan is built</a></li><li><a href="#nimony">What Nimony taught me on the way</a></li><li><a href="#differences">pecan and Possum: what differs</a></li><li><a href="#name">Why pecan</a></li><li><a href="#sources">Sources</a></li></ol></nav>
 <aside class="note aside"><span class="note-label">Aside</span><p>This post follows the order of Elias's two articles, <a href="https://mulias.github.io/blog/possum-intro/">Introducing Possum</a>
 and <a href="https://mulias.github.io/blog/puzzling-with-possum-pt1/">Puzzling with Possum</a>: same steps, same examples where I could,
 with pecan's version of each. Possum code is in gold boxes and was not run here. The Nimony
@@ -960,55 +960,123 @@ gives a <code>seq</code>; <code>arraySep(elem, sep)</code> reads elements with a
 <h2 id="composing">Composing parsers<a class="ch-top" href="#toc">↑ Contents</a></h2>
 <p>Possum composes parsers with infix operators. pecan has the same operations, but two of
 Possum's symbols are taken in Nim:</p>
-<table>
+<div id="tabella-984b2172" class="tabella">
+<style>
+:where(.tabella):not(#_) { overflow-x: var(--tb-container-overflow-x, auto); overflow-y: var(--tb-container-overflow-y, auto); width: var(--tb-container-width, auto);
+  height: var(--tb-container-height, auto); padding: var(--tb-container-padding-y, 0px) var(--tb-container-padding-x, 0px); }
+:where(.tabella):not(#_) table, :where(.tabella):not(#_) thead, :where(.tabella):not(#_) tbody, :where(.tabella):not(#_) tfoot, :where(.tabella):not(#_) tr, :where(.tabella):not(#_) td, :where(.tabella):not(#_) th { border-style: none; }
+:where(.tabella):not(#_) .tb_table { display: table; border-collapse: collapse; line-height: normal;
+  margin-left: var(--tb-table-margin-left, auto); margin-right: var(--tb-table-margin-right, auto); width: var(--tb-table-width, auto);
+  color: var(--tb-table-font-color, #333333); font-family: var(--tb-table-font-names, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif); font-size: var(--tb-table-font-size, 16px);
+  background-color: var(--tb-table-background-color, #FFFFFF); table-layout: var(--tb-table-layout, auto);
+  font-weight: var(--tb-table-font-weight, normal); font-style: var(--tb-table-font-style, normal);
+  border-top: var(--tb-table-border-top-width, 2px) var(--tb-table-border-top-style, solid) var(--tb-table-border-top-color, #A8A8A8);
+  border-bottom: var(--tb-table-border-bottom-width, 2px) var(--tb-table-border-bottom-style, solid) var(--tb-table-border-bottom-color, #A8A8A8);
+  border-left: var(--tb-table-border-left-width, 2px) var(--tb-table-border-left-style, none) var(--tb-table-border-left-color, #D3D3D3);
+  border-right: var(--tb-table-border-right-width, 2px) var(--tb-table-border-right-style, none) var(--tb-table-border-right-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_caption { caption-side: top; padding: 4px 5px; color: var(--tb-table-font-color, #333333); font-style: italic; }
+:where(.tabella):not(#_) .tb_heading { background-color: var(--tb-heading-background-color, var(--tb-table-background-color, #FFFFFF)); text-align: var(--tb-heading-align, center); color: var(--tb-heading-color, var(--tb-table-font-color, #333333)); }
+:where(.tabella):not(#_) .tb_heading th { border-left: var(--tb-heading-border-lr-width, 1px) var(--tb-heading-border-lr-style, none) var(--tb-heading-border-lr-color, #D3D3D3);
+  border-right: var(--tb-heading-border-lr-width, 1px) var(--tb-heading-border-lr-style, none) var(--tb-heading-border-lr-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_title { font-size: var(--tb-heading-title-font-size, 125%); font-weight: var(--tb-heading-title-font-weight, initial);
+  padding: var(--tb-heading-padding, 4px) var(--tb-heading-padding-horizontal, 5px); }
+:where(.tabella):not(#_) .tb_subtitle { font-size: var(--tb-heading-subtitle-font-size, 85%); font-weight: var(--tb-heading-subtitle-font-weight, normal); padding: 0 var(--tb-heading-padding-horizontal, 5px) var(--tb-heading-padding, 4px) var(--tb-heading-padding-horizontal, 5px); }
+:where(.tabella):not(#_) .tb_heading_last { border-bottom: var(--tb-heading-border-bottom-width, 2px) var(--tb-heading-border-bottom-style, solid) var(--tb-heading-border-bottom-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_col_headings th { background-color: var(--tb-column-labels-background-color, var(--tb-table-background-color, #FFFFFF)); color: var(--tb-column-labels-color, var(--tb-table-font-color, #333333));
+  font-size: var(--tb-column-labels-font-size, 100%); font-weight: var(--tb-column-labels-font-weight, normal);
+  text-transform: var(--tb-column-labels-text-transform, inherit); vertical-align: bottom;
+  padding: var(--tb-column-labels-padding, 5px) var(--tb-column-labels-padding-horizontal, 5px); overflow-x: hidden; }
+:where(.tabella):not(#_) .tb_col_headings_last th { border-bottom: var(--tb-column-labels-border-bottom-width, 2px) var(--tb-column-labels-border-bottom-style, solid) var(--tb-column-labels-border-bottom-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_heading + .tb_col_headings th, :where(.tabella):not(#_) thead > .tb_col_headings:first-child th {
+  border-top: var(--tb-column-labels-border-top-width, 2px) var(--tb-column-labels-border-top-style, none) var(--tb-column-labels-border-top-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_col_headings th:first-child { border-left: var(--tb-column-labels-border-lr-width, 1px) var(--tb-column-labels-border-lr-style, none) var(--tb-column-labels-border-lr-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_col_headings th:last-child { border-right: var(--tb-column-labels-border-lr-width, 1px) var(--tb-column-labels-border-lr-style, none) var(--tb-column-labels-border-lr-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_col_headings th + th { border-left: var(--tb-column-labels-vlines-width, 1px) var(--tb-column-labels-vlines-style, none) var(--tb-column-labels-vlines-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_spanner { display: inline-block; width: 100%; padding-bottom: 4px;
+  border-bottom: 2px solid var(--tb-column-labels-border-bottom-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_spanner_empty { border-bottom: none; }
+:where(.tabella):not(#_) .tb_group_heading { background-color: var(--tb-row-group-background-color, var(--tb-table-background-color, #FFFFFF)); color: var(--tb-row-group-color, inherit); font-weight: var(--tb-row-group-font-weight, initial);
+  font-size: var(--tb-row-group-font-size, 100%); text-transform: var(--tb-row-group-text-transform, inherit);
+  padding: var(--tb-row-group-padding, 8px) var(--tb-row-group-padding-horizontal, 5px); text-align: left;
+  border-top: var(--tb-row-group-border-top-width, 2px) var(--tb-row-group-border-top-style, solid) var(--tb-row-group-border-top-color, var(--tb-row-group-border-color, #D3D3D3));
+  border-bottom: var(--tb-row-group-border-bottom-width, 2px) var(--tb-row-group-border-bottom-style, solid) var(--tb-row-group-border-bottom-color, var(--tb-row-group-border-color, #D3D3D3));
+  border-left: var(--tb-row-group-border-left-width, 1px) var(--tb-row-group-border-left-style, none) var(--tb-row-group-border-left-color, #D3D3D3);
+  border-right: var(--tb-row-group-border-right-width, 1px) var(--tb-row-group-border-right-style, none) var(--tb-row-group-border-right-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_row { padding: var(--tb-data-row-padding, 8px) var(--tb-data-row-padding-horizontal, 5px); margin: 10px;
+  border-top: var(--tb-table-body-hlines-width, 1px) var(--tb-table-body-hlines-style, solid) var(--tb-table-body-hlines-color, #D3D3D3); vertical-align: middle; overflow-x: hidden; }
+:where(.tabella):not(#_) tbody { border-top: var(--tb-table-body-border-top-width, 2px) var(--tb-table-body-border-top-style, none) var(--tb-table-body-border-top-color, #D3D3D3);
+  border-bottom: var(--tb-table-body-border-bottom-width, 2px) var(--tb-table-body-border-bottom-style, none) var(--tb-table-body-border-bottom-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_stub { background-color: var(--tb-stub-background-color, transparent); color: var(--tb-stub-color, inherit); font-weight: var(--tb-stub-font-weight, initial); text-align: left;
+  font-size: var(--tb-stub-font-size, 100%); text-transform: var(--tb-stub-text-transform, inherit);
+  border-right: var(--tb-stub-border-width, 2px) var(--tb-stub-border-style, solid) var(--tb-stub-border-color, var(--tb-table-body-hlines-color, #D3D3D3)); }
+:where(.tabella):not(#_) tbody tr:first-child .tb_row { border-top: none; }
+:where(.tabella):not(#_) .tb_indent_1 { text-indent: var(--tb-stub-indent-length, 1em); } :where(.tabella):not(#_) .tb_indent_2 { text-indent: calc(2 * var(--tb-stub-indent-length, 1em)); }
+:where(.tabella):not(#_) .tb_indent_3 { text-indent: calc(3 * var(--tb-stub-indent-length, 1em)); } :where(.tabella):not(#_) .tb_indent_4 { text-indent: calc(4 * var(--tb-stub-indent-length, 1em)); }
+:where(.tabella):not(#_) .tb_indent_5 { text-indent: calc(5 * var(--tb-stub-indent-length, 1em)); }
+:where(.tabella):not(#_) .tb_stub.tb_stub_level { border-right: none; vertical-align: top; }
+:where(.tabella):not(#_) .tb_stub_row_group { font-size: var(--tb-stub-row-group-font-size, 100%); font-weight: var(--tb-stub-row-group-font-weight, initial);
+  text-transform: var(--tb-stub-row-group-text-transform, inherit); vertical-align: top;
+  border-right: var(--tb-stub-row-group-border-width, 2px) var(--tb-stub-row-group-border-style, solid) var(--tb-stub-row-group-border-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_no_data { color: var(--tb-table-font-color, #333333); font-style: italic; }
+:where(.tabella):not(#_) sup, :where(.tabella):not(#_) sub { line-height: 0; }
+:where(.tabella):not(#_) .tb_supsub { display: inline-flex; flex-direction: column; font-size: 70%; line-height: 1.05;
+  vertical-align: -0.4em; text-align: left; }
+:where(.tabella):not(#_) .tb_supsub sup, :where(.tabella):not(#_) .tb_supsub sub { font-size: inherit; vertical-align: baseline; line-height: inherit; }
+:where(.tabella):not(#_) .tb_frac { white-space: nowrap; } :where(.tabella):not(#_) .tb_frac sup, :where(.tabella):not(#_) .tb_frac sub { font-size: 70%; }
+:where(.tabella):not(#_) .tb_striped { background-color: var(--tb-row-striping-background-color, rgba(128,128,128,0.05)); }
+:where(.tabella):not(#_) .tb_summary_row { background-color: var(--tb-summary-row-background-color, transparent); color: var(--tb-summary-row-color, inherit); text-transform: var(--tb-summary-row-text-transform, inherit);
+  padding: var(--tb-summary-row-padding, 8px) var(--tb-summary-row-padding-horizontal, 5px); vertical-align: middle; }
+:where(.tabella):not(#_) .tb_first_summary_row { border-top: var(--tb-summary-row-border-width, 2px) var(--tb-summary-row-border-style, solid) var(--tb-summary-row-border-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_last_summary_row_top { border-bottom: var(--tb-summary-row-border-width, 2px) var(--tb-summary-row-border-style, solid) var(--tb-summary-row-border-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_grand_summary_row { background-color: var(--tb-grand-summary-row-background-color, transparent); color: var(--tb-grand-summary-row-color, inherit); text-transform: var(--tb-grand-summary-row-text-transform, inherit);
+  padding: var(--tb-grand-summary-row-padding, 8px) var(--tb-grand-summary-row-padding-horizontal, 5px); vertical-align: middle; }
+:where(.tabella):not(#_) .tb_first_grand_summary_row { border-top: var(--tb-grand-summary-row-border-width, 6px) var(--tb-grand-summary-row-border-style, double) var(--tb-grand-summary-row-border-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_last_grand_summary_row_top { border-bottom: var(--tb-grand-summary-row-border-width, 6px) var(--tb-grand-summary-row-border-style, double) var(--tb-grand-summary-row-border-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_left { text-align: left; } :where(.tabella):not(#_) .tb_center { text-align: center; } :where(.tabella):not(#_) .tb_right { text-align: right; font-variant-numeric: tabular-nums; }
+:where(.tabella):not(#_) td.tb_right { white-space: nowrap; }
+:where(.tabella):not(#_) .tb_sticky_stub .tb_stub:not(.tb_stub_level), :where(.tabella):not(#_) .tb_sticky_stub .tb_stubhead { position: sticky; left: 0; z-index: 1; }
+:where(.tabella):not(#_) .tb_sticky_stub .tb_stub:not(.tb_stub_level):not(.tb_striped), :where(.tabella):not(#_) .tb_sticky_stub .tb_stubhead { background-color: var(--tb-stub-background-color, var(--tb-table-background-color, #FFFFFF)); }
+:where(.tabella):not(#_) .tb_footnotes { color: var(--tb-table-font-color, #333333); background-color: var(--tb-footnotes-background-color, var(--tb-table-background-color, #FFFFFF)); }
+:where(.tabella):not(#_) .tb_sourcenotes { color: var(--tb-table-font-color, #333333); background-color: var(--tb-source-notes-background-color, var(--tb-table-background-color, #FFFFFF)); }
+:where(.tabella):not(#_) .tb_footnote { font-size: var(--tb-footnotes-font-size, 90%); padding: var(--tb-footnotes-padding, 4px) var(--tb-footnotes-padding-horizontal, 5px); text-align: left;
+  border-left: var(--tb-footnotes-border-lr-width, 2px) var(--tb-footnotes-border-lr-style, none) var(--tb-footnotes-border-lr-color, #D3D3D3);
+  border-right: var(--tb-footnotes-border-lr-width, 2px) var(--tb-footnotes-border-lr-style, none) var(--tb-footnotes-border-lr-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_footnotes:not(:has(+ .tb_footnotes)) .tb_footnote { border-bottom: var(--tb-footnotes-border-bottom-width, 2px) var(--tb-footnotes-border-bottom-style, none) var(--tb-footnotes-border-bottom-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_sourcenote { font-size: var(--tb-source-notes-font-size, 90%); padding: var(--tb-source-notes-padding, 4px) var(--tb-source-notes-padding-horizontal, 5px); text-align: left;
+  border-left: var(--tb-source-notes-border-lr-width, 2px) var(--tb-source-notes-border-lr-style, none) var(--tb-source-notes-border-lr-color, #D3D3D3);
+  border-right: var(--tb-source-notes-border-lr-width, 2px) var(--tb-source-notes-border-lr-style, none) var(--tb-source-notes-border-lr-color, #D3D3D3); }
+:where(.tabella):not(#_) .tb_sourcenotes:last-child .tb_sourcenote { border-bottom: var(--tb-source-notes-border-bottom-width, 2px) var(--tb-source-notes-border-bottom-style, none) var(--tb-source-notes-border-bottom-color, #D3D3D3); }
+:where(.tabella):not(#_) tfoot tr:first-child td { padding-top: 8px; }
+:where(.tabella):not(#_) .tb_footnote_marks { font-size: 75%; vertical-align: 0.4em; font-weight: normal; font-style: normal; }
+:where(.tabella):not(#_) .tb_nanoplot text { font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace; stroke-width: 0.15em; paint-order: stroke; stroke-linejoin: round; cursor: default; }
+:where(.tabella):not(#_) .tb_nanoplot .vert-line:hover rect { fill: var(--tb-guide); fill-opacity: 40%; stroke: #FFFFFF60; }
+:where(.tabella):not(#_) .tb_nanoplot .vert-line:hover text, :where(.tabella):not(#_) .tb_nanoplot .horizontal-line:hover text, :where(.tabella):not(#_) .tb_nanoplot .ref-line:hover text, :where(.tabella):not(#_) .tb_nanoplot .boxplot-line:hover text { stroke: white; fill: #212427; }
+:where(.tabella):not(#_) .tb_nanoplot .ref-line:hover rect { stroke: #FFFFFF60; }
+:where(.tabella):not(#_) .tb_nanoplot .ref-line:hover line { stroke: #FF0000; }
+:where(.tabella):not(#_) .tb_nanoplot .y-axis-line:hover rect { fill: #EDEDED; fill-opacity: 60%; stroke: #FFFFFF60; }
+:where(.tabella):not(#_) .tb_nanoplot .y-axis-line:hover text { stroke: white; stroke-width: 0.20em; fill: #1A1C1F; }
+:where(.tabella):not(#_) .tb_nanoplot_static .vert-line text, :where(.tabella):not(#_) .tb_nanoplot_static .horizontal-line text, :where(.tabella):not(#_) .tb_nanoplot_static .ref-line text, :where(.tabella):not(#_) .tb_nanoplot_static .boxplot-line text { stroke: white; fill: #212427; }
+:where(.tabella):not(#_) .tb_nanoplot_static .y-axis-line rect { fill: #EDEDED; fill-opacity: 60%; }
+:where(.tabella):not(#_) .tb_nanoplot_static .y-axis-line text { stroke: white; stroke-width: 0.20em; fill: #1A1C1F; }
+:where(.tabella.tb_css_theme) { --tb-table-font-color: var(--ink, #1C1C1C); --tb-table-font-names: var(--font, system-ui, sans-serif); --tb-table-background-color: var(--paper, #FFFFFF); --tb-table-border-top-width: 3px; --tb-table-border-top-color: var(--ink, #1C1C1C); --tb-table-border-bottom-width: 3px; --tb-table-border-bottom-color: var(--ink, #1C1C1C); --tb-heading-border-bottom-color: var(--primary, var(--ink, #1C1C1C)); --tb-column-labels-font-weight: bold; --tb-column-labels-border-bottom-color: var(--ink, #1C1C1C); --tb-row-group-background-color: var(--shade, color-mix(in oklab, var(--ink, #1C1C1C) 4%, var(--paper, #FFFFFF))); --tb-row-group-border-color: var(--ink, #1C1C1C); --tb-table-body-hlines-color: var(--line, color-mix(in oklab, var(--ink, #1C1C1C) 14%, var(--paper, #FFFFFF))); --tb-row-striping-background-color: var(--shade, color-mix(in oklab, var(--ink, #1C1C1C) 4%, var(--paper, #FFFFFF))); --tb-summary-row-border-width: 1px; --tb-summary-row-border-color: var(--ink, #1C1C1C); --tb-grand-summary-row-border-width: 4px; --tb-grand-summary-row-border-color: var(--ink, #1C1C1C); }
+</style>
+<table class="tb_table" aria-labelledby="tabella-984b2172-title">
 <thead>
-<tr>
-<th>Possum</th>
-<th>pecan</th>
-<th>What it does</th>
-</tr>
+<tr class="tb_heading"><th colspan="3" id="tabella-984b2172-title" class="tb_title tb_heading_last">Possum's operators in pecan</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th></tr>
 </thead>
-<tbody>
-<tr>
-<td><code>p1 | p2</code></td>
-<td><code>p1 | p2</code></td>
-<td><strong>or</strong>: try <code>p1</code>, else <code>p2</code> from the same place</td>
-</tr>
-<tr>
-<td><code>p1 &gt; p2</code></td>
-<td><code>p1 *&gt; p2</code></td>
-<td><strong>take right</strong>: match both, keep <code>p2</code></td>
-</tr>
-<tr>
-<td><code>p1 &lt; p2</code></td>
-<td><code>p1 &lt;* p2</code></td>
-<td><strong>take left</strong>: match both, keep <code>p1</code></td>
-</tr>
-<tr>
-<td><code>p1 + p2</code></td>
-<td><code>p1 + p2</code></td>
-<td><strong>merge</strong>: match both, combine the values</td>
-</tr>
-<tr>
-<td><code>p $ V</code></td>
-<td><code>p $ v</code></td>
-<td><strong>return</strong>: match <code>p</code>, give <code>v</code></td>
-</tr>
-<tr>
-<td><code>p -&gt; P</code></td>
-<td><code>p.check(...)</code>, <code>parser(T):</code></td>
-<td><strong>destructure</strong>: test the value, or bind it</td>
-</tr>
-<tr>
-<td><code>p1 &amp; p2</code></td>
-<td><code>p1 *&gt; p2</code>, <code>parser(T):</code></td>
-<td><strong>sequence</strong></td>
-</tr>
-<tr>
-<td><code>c ? p1 : p2</code></td>
-<td><code>cond(c, p1, p2)</code></td>
-<td><strong>conditional</strong></td>
-</tr></tbody></table>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>p1 | p2</code></td><td class="tb_row tb_left"><code>p1 | p2</code></td><td class="tb_row tb_left"><strong>or</strong>: try <code>p1</code>, else <code>p2</code> from the same place</td></tr>
+<tr><td class="tb_row tb_left"><code>p1 &gt; p2</code></td><td class="tb_row tb_left"><code>p1 *&gt; p2</code></td><td class="tb_row tb_left"><strong>take right</strong>: match both, keep <code>p2</code></td></tr>
+<tr><td class="tb_row tb_left"><code>p1 &lt; p2</code></td><td class="tb_row tb_left"><code>p1 &lt;* p2</code></td><td class="tb_row tb_left"><strong>take left</strong>: match both, keep <code>p1</code></td></tr>
+<tr><td class="tb_row tb_left"><code>p1 + p2</code></td><td class="tb_row tb_left"><code>p1 + p2</code></td><td class="tb_row tb_left"><strong>merge</strong>: match both, combine the values</td></tr>
+<tr><td class="tb_row tb_left"><code>p $ V</code></td><td class="tb_row tb_left"><code>p $ v</code></td><td class="tb_row tb_left"><strong>return</strong>: match <code>p</code>, give <code>v</code></td></tr>
+<tr><td class="tb_row tb_left"><code>p -&gt; P</code></td><td class="tb_row tb_left"><code>p.check(...)</code>, <code>parser(T):</code></td><td class="tb_row tb_left"><strong>destructure</strong>: test the value, or bind it</td></tr>
+<tr><td class="tb_row tb_left"><code>p1 &amp; p2</code></td><td class="tb_row tb_left"><code>p1 *&gt; p2</code>, <code>parser(T):</code></td><td class="tb_row tb_left"><strong>sequence</strong></td></tr>
+<tr><td class="tb_row tb_left"><code>c ? p1 : p2</code></td><td class="tb_row tb_left"><code>cond(c, p1, p2)</code></td><td class="tb_row tb_left"><strong>conditional</strong></td></tr>
+</tbody>
+</table>
+</div>
 <aside class="note nim2"><span class="note-label">For Nim 2 users</span><p>Why <code>*&gt;</code>? In Nim <code>a &gt; b</code> is a template that means <code>b &lt; a</code>, so a <code>&gt;</code> for parsers would run the
 parsers in the wrong order. <code>*&gt;</code> and <code>&lt;*</code> are the names Haskell's parser libraries use for the
 same thing: the arrow points at the value you keep.</p>
@@ -1089,15 +1157,12 @@ int   <span class="hljs-keyword">-&gt;</span> <span class="hljs-type">Right</spa
 <p>pecan does this with a <strong>parser block</strong>. <code>parser(T):</code> makes a <code>Parser[T]</code> from steps:
 <code>take p</code> runs <code>p</code> and gives its value (Possum's <code>-&gt; Name</code>), <code>match p</code> runs <code>p</code> and drops it
 (Possum's <code>&amp;</code>), and the last line is the result (Possum's <code>$</code>). If a step fails the whole block
-fails and goes back to where it started. To print the result as JSON, give the type a <code>toJson</code>.</p>
-<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/blocks.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=bZDLboMwEEX38xVXXkSg0gdRN0HKD3SbZemCmCnQgMeyJ01R1X-vsJps6Pae4_GdacTeu2ESN6Ok44yWP0fpqG1mbJ-2zyjJSss0TF6CImr7-BpnZwcp4Nk27o1IZ884nCfsIccPtkrAyO9aIAxdrxUGt0TiK0QNg-uIfBALlZcoLvuqlsf5FWJPgPmuzTKiNhUMNjf1YQlzbGAK1Eb8iou_0fT5Skhpcn4M0ciKmJr7JkQOWWqS-itG7KHNiZf-3HEgYGrU9rjEP0OuhsqJ3ZqH9YTDecqWJSqMRTqJ3M4UciK2vSD2csnieSpgyi3usNuZ_F9icvoF">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+fails and goes back to where it started. <code>show</code> prints any object as a JSON object of its fields.</p>
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/blocks.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=bY6xboQwEET7_YoRFSicElCaQ7qvoIxS-MwGnMNey15y8t9HoCTNpZ2ZN3pG7Ck4L6Ggo2vBxF-rzDSZgv6lf0VHViYm56MkRdbp-S2XYJ20iGxNeCfSEhnj5nGBXD_ZKgErf2iL5OZFB7iwRxIHZE0uzEQrK_JBRJMyp3rcfDMcnGLFBWpuvHM8cyLAG7UL7vlnIb8LlRuHxz49Poybr3epAWt7qMifXmqI2C6CvMi9zptvUXU9nnA-V82_TdXQNw">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
 
 <span class="hljs-keyword">type</span> <span class="hljs-type">Sum</span> = <span class="hljs-keyword">object</span>
   left, right: <span class="hljs-built_in">int</span>
   op: <span class="hljs-built_in">string</span>
-
-<span class="hljs-keyword">proc</span> toJson(x: <span class="hljs-type">Sum</span>): <span class="hljs-built_in">string</span> =
-  <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">left</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(x.left) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">op</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(x.op) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">right</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(x.right) &amp; <span class="hljs-string">&quot;}&quot;</span>
 
 <span class="hljs-keyword">let</span> sum = parser(<span class="hljs-type">Sum</span>):
   <span class="hljs-keyword">let</span> l = take integer
@@ -1108,7 +1173,7 @@ fails and goes back to where it started. To print the result as JSON, give the t
   <span class="hljs-type">Sum</span>(left: l, op: o, right: r)
 
 <span class="hljs-keyword">echo</span> show(sum, <span class="hljs-string">&quot;12 + 99&quot;</span>)
-<span class="hljs-keyword">echo</span> show(sum, <span class="hljs-string">&quot;12 +&quot;</span>)</code></pre><pre class="out">{&quot;left&quot;: 12, &quot;op&quot;: &quot;+&quot;, &quot;right&quot;: 99}
+<span class="hljs-keyword">echo</span> show(sum, <span class="hljs-string">&quot;12 +&quot;</span>)</code></pre><pre class="out">{&quot;left&quot;: 12, &quot;right&quot;: 99, &quot;op&quot;: &quot;+&quot;}
 Parse error at line 1, column 5: expected whitespace
   12 +
       ^</pre></figure>
@@ -1160,6 +1225,9 @@ int_or_tuple</code></pre></figure>
 <p>The result needs a Nim type that can hold either a number or a pair: here an object with a
 <code>seq</code> of children. A recursive type has to go through a <code>seq</code> or a <code>ref</code>, and in Nimony a <code>ref</code>
 is not nil by default, so an object with a <code>seq</code> is the simpler choice.</p>
+<p>The <code>toJson</code> proc is only for <code>show</code>: by itself <code>show</code> would print every field of a <code>Tree</code>
+(<code>{&quot;leaf&quot;: false, &quot;value&quot;: 0, &quot;kids&quot;: [...]}</code>), and this one prints a leaf as its number and a
+pair as an array, as Possum does. Parsing never needs it; your own objects print by themselves.</p>
 <h2 id="more">A few more standard library parsers<a class="ch-top" href="#toc">↑ Contents</a></h2>
 <p><strong>maybe and skip.</strong> <code>maybe(p)</code> never fails: it gives <code>p</code>'s value, or the empty value of its type
 (Possum gives <code>null</code>; pecan gives <code>0</code>, <code>&quot;&quot;</code> or <code>@[]</code>, which merge the same way). <code>skip(p)</code> matches
@@ -1299,7 +1367,7 @@ Nim object, built by a parser block:</p>
 <figure class="run other"><figcaption><b>Possum</b><span>not run here</span></figcaption><pre><code class="hljs">packet <span class="hljs-keyword">=</span> json_array(int <span class="hljs-keyword">|</span> packet)
 pair <span class="hljs-keyword">=</span> record2_sep(<span class="hljs-keyword">$</span><span class="hljs-string">&quot;left&quot;</span>, packet, nl, <span class="hljs-keyword">$</span><span class="hljs-string">&quot;right&quot;</span>, packet)
 array_sep(pair, nl<span class="hljs-keyword">+</span>nl)</code></pre></figure>
-<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/d13_pairs.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=dZDNbtswEITvfIoBDwGZsG7sxAUqxEF7bE8FepR0oGXaVkORLEm7UX_evSAl2QmS3Ijl7DezI23zzrSdNT3mZN1jo47a7shG9lhcL24xJ43dKNJ2zvqIEDfvy9CbprUCTjXS1ITE3il8k82DiljBrn-oJhKgDV9MLLC2VhPgKPVBFWhN_oqqCwWC-lkOezUhztsG0X4N1jBXjDxeIETfmh1WaW0LNxuxk3KWwRxKB_Vkmh34SDWHjh2zNy_OQYcHm3j-oMSU8iimiJ_Kmg8Q3YbIHp-nfhu3lTqcedcn3mMKNRbW-qd1abWNAr7d7eNEfaWU1j-vhP6paNqsaAGKi3MBachxASpQ0Ux9IcnTrPlHRys3HJHv8kH56dDspVXMZ2CVqlQ75WeddMwcOo6_0PJ3z4Z9TgBGS4rLe3SyX6vP3sv-u3IsrQtQQTnuLkFryjMidcsJSQZuqMVlezYcPHprrBDlgzqlJEAnY7OH0aPEvyJJDJbqKKBPBXtOiGr2FmFvfzE55UvuAkbjCkZzAVreiLm4FXOxrCtT1pWpTFl-rEW5EB_Esk7D8qYWy5py8h8">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/d13_pairs.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=dZBNbxMxEIbv_hWv9mQXE5q0qcSKIDjCCYmj44OzmSRLvbaxndBF_Hjk_UiLRG_WeOZ5nxnjm7eu7bzrsWS7Hnu6WH9ke9Njdbu6x5I1fk-s7YKPGSnv36nUu6b1EoEa4zRjuQ-Eb6Z5pIwN_O4HNZkBbfrico2d95YBF2PPVKN1w1emLtVI9FONc5qxEH2D7L8m73ioJ56okXJs3RGbMnZAWEzYuXMxgAXIJnpRHRLERHXnjl-GbFE_i44PPvPimeRseZGz4ielxQixbcr86V_r13EHY9Mz7_bKeypS08Ha-PJclg5ZIrbHU56pk34YyUNYTBTn9OEmlvLAxqbsR0eKi84E7s6dwB9Y87vn47xgAK9UhZuP6Ey_o88xmv47BV7GJSpZCXy4QaUrMSDKwoKxEhBG1zDE82Iu6inbYoNsHulqyYDO5OYEZ6eW-J-WwuBl5Rr2unUUjFFz8kgn_4ub2a-kSziLN3BWSFTqTi7lvVzKtd46pbdu65R6r6VayQe51qWo7rRc60qwvw">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
 
 <span class="hljs-keyword">type</span> <span class="hljs-type">Packet</span> = <span class="hljs-keyword">object</span>
   isInt: <span class="hljs-built_in">bool</span>
@@ -1314,9 +1382,6 @@ array_sep(pair, nl<span class="hljs-keyword">+</span>nl)</code></pre></figure>
 
 <span class="hljs-keyword">type</span> <span class="hljs-type">Pair</span> = <span class="hljs-keyword">object</span>
   left, right: <span class="hljs-type">Packet</span>
-
-<span class="hljs-keyword">proc</span> toJson(p: <span class="hljs-type">Pair</span>): <span class="hljs-built_in">string</span> =
-  <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">left</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(p.left) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">right</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(p.right) &amp; <span class="hljs-string">&quot;}&quot;</span>
 
 <span class="hljs-keyword">proc</span> packet(): <span class="hljs-type">Parser</span>[<span class="hljs-type">Packet</span>] =
   <span class="hljs-keyword">let</span> item = integer.map(num) | lazy(packet)
@@ -1355,14 +1420,11 @@ array(find(op))</code></pre></figure>
 do <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;do()&quot;</span> <span class="hljs-keyword">$</span> {<span class="hljs-string">&quot;op&quot;</span><span class="hljs-keyword">:</span> <span class="hljs-string">&quot;do&quot;</span>, <span class="hljs-string">&quot;args&quot;</span><span class="hljs-keyword">:</span> []}
 dont <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;don't()&quot;</span> <span class="hljs-keyword">$</span> {<span class="hljs-string">&quot;op&quot;</span><span class="hljs-keyword">:</span> <span class="hljs-string">&quot;dont&quot;</span>, <span class="hljs-string">&quot;args&quot;</span><span class="hljs-keyword">:</span> []}
 array(scan(mul <span class="hljs-keyword">|</span> do <span class="hljs-keyword">|</span> dont))</code></pre></figure>
-<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_03b.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=dZBBTwIxEIXv8yuejcFtUhWQiyQbveLFHwAcym5ZqmxnbYtmI_5302VRjHrrdL73Zt5oLi6drdm1GNGqRWlet1xRqVuMh-MJRlRwacjWDfuIEMvreWhdYVmhMYV2S6LYNgYzF6JHDl49mSISwM0UIXrrKgK0r8IUwbzMrYtLosZzgcgPgV1mpwexPPLICRDvC8HNQkwhMPhCr7iRGEAoLETy_NVPnx3xIYi2JqLebZGj0T4Yn_VzCKh1LDYQ9W6bCQISqZEj6mcD66KpjP-m1BFZ_YvIhHT2WQqejIXqY9_PtcJqKbt9Sp5F5BAlZ1Lg_FRT8onkC3c97i7iHwoXf2rIFBtG2PBbpr3X7eM6W1tXZukM-8PwfWcqpYK4S_lv1ET29qkcq9tlWi69R0M1GsozIekT">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_03b.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=dZDBSgMxFEX37yuuQTCBiJ3ajYVBt135AWUWmSSdps4kY5IqA_14yVi1gu5e4Jz77osK-ta7IfgJFbUTjH3rQ0dGTVgulitUpIOx5IYxxIyUzd02TV67IDFarXxDlKfRYuNTjqgR2oPVmYAwrpFydL4jQMUurZHs69b53BD1NmM49qgxqphs5LMu1gQMKus92HDsOSOgkAo1snqxcD7bzsYfSn4h7b-IKMgcz0ulEszkudDTVkm0jZj7mLDJqMFM4ILh-tIx4UL5xv0Z9zf5D8Pn3w5ZvQ9I-_DOVYxqet7xnfOGl284fS4_zaFCSLDHcv-9XIlzfHku5UNTypW5WshqIa6YoA8">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
 
 <span class="hljs-keyword">type</span> <span class="hljs-type">Instr</span> = <span class="hljs-keyword">object</span>
   op: <span class="hljs-built_in">string</span>
   args: <span class="hljs-built_in">seq</span>[<span class="hljs-built_in">int</span>]
-
-<span class="hljs-keyword">proc</span> toJson(i: <span class="hljs-type">Instr</span>): <span class="hljs-built_in">string</span> =
-  <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">op</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(i.op) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">args</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(i.args) &amp; <span class="hljs-string">&quot;}&quot;</span>
 
 <span class="hljs-keyword">let</span> mul = parser(<span class="hljs-type">Instr</span>):
   match <span class="hljs-string">&quot;mul(&quot;</span>
@@ -1382,14 +1444,11 @@ rules <span class="hljs-keyword">=</span> array_sep(rule, nl)
 update <span class="hljs-keyword">=</span> array_sep(int, <span class="hljs-string">&quot;,&quot;</span>)
 updates <span class="hljs-keyword">=</span> array_sep(update, nl)
 input <span class="hljs-keyword">=</span> record2_sep(<span class="hljs-keyword">$</span><span class="hljs-string">&quot;rules&quot;</span>, rules, nl <span class="hljs-keyword">+</span> nl, <span class="hljs-keyword">$</span><span class="hljs-string">&quot;updates&quot;</span>, updates)</code></pre></figure>
-<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_05.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=ZVDLbsMgELzvV4w4RLZKH-CeLPkHKvXUY5wDsVHi1gYKuJXV9N8rY7tR1QPaZZnZGUbZ5tZ0gzUTBB0ntPqjtydq1QT5IB8hqLGtpm5w1keE2N7vw2SaznI43ShzIIqT03hWZlQ9Ktjjq24iAX7sdSgR9Ps-jq7Xe1WiM5HjmOrhQMDoWhU31HyWB3LeNoj2KViTDeW6PC8Rou_MCRUB7KtmSaJmJRh2v_C7NM2xA-Oo2SrxD7XOE-6bEfU6JsuokOzKF-2yzkR90p6DXRjHessTduGjgvJeTX_BnC2YYQvFKR-0z7Z_EJDkwiym3vR1x-yAw_Q5AYOKzRmmxw1Mv1LG_5TFyEZaJLI1fB_4NeMx5ES6OVuEs_3MOuPGmC0Wcw4mxEXK2kh5KYraCJHK3HAp-dwXBReiNiynHw">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_05.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=ZZDNbsMgEITv-xQjn2yVqgX3FCmPkFOPSQ4ErxK3GCg_rSzl4SubRFHVA9pdMd_OgPbm2Y2TdzMknWYM_G39mQY9Q72qN0gyfmAap-BjRsrDyz7NzoxeILDR7kiU58DYaVe0xRb-9MEmExCL5bRB4q99LsHyXm8wuixwWuvxSEAJg8531XLqBVnOK48tVla9c2hHl_nMUaC5NgK3qVu1dQ-20DHq-a9YNFUz3RMGHRPHtibuNgSsdmkx05_82LEkEHC2I2DS2VzgLJ7g7A0p_5Ea5A5Vi_b2EzGJx4NL6ojYXDzSxf-0owsltzViJ9BIeVXq4JS69v3BSbmWpRFKiaXveyHlwTUd_QI">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
 
 <span class="hljs-keyword">type</span> <span class="hljs-type">Manual</span> = <span class="hljs-keyword">object</span>
   rules: <span class="hljs-built_in">seq</span>[<span class="hljs-keyword">tuple</span>[a: <span class="hljs-built_in">int</span>, b: <span class="hljs-built_in">int</span>]]
   updates: <span class="hljs-built_in">seq</span>[<span class="hljs-built_in">seq</span>[<span class="hljs-built_in">int</span>]]
-
-<span class="hljs-keyword">proc</span> toJson(m: <span class="hljs-type">Manual</span>): <span class="hljs-built_in">string</span> =
-  <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">rules</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(m.rules) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">updates</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(m.updates) &amp; <span class="hljs-string">&quot;}&quot;</span>
 
 <span class="hljs-keyword">let</span> rule = tuple2Sep(integer, <span class="hljs-string">&quot;|&quot;</span>, integer)
 <span class="hljs-keyword">let</span> update = arraySep(integer, <span class="hljs-string">&quot;,&quot;</span>)
@@ -1404,14 +1463,11 @@ input <span class="hljs-keyword">=</span> record2_sep(<span class="hljs-keyword"
 <figure class="run other"><figcaption><b>Possum</b><span>not run here</span></figcaption><pre><code class="hljs">array_sep(equation, nl)
 equation <span class="hljs-keyword">=</span> record2_sep(<span class="hljs-keyword">$</span><span class="hljs-string">&quot;test&quot;</span>, int, <span class="hljs-string">&quot;: &quot;</span>, <span class="hljs-keyword">$</span><span class="hljs-string">&quot;numbers&quot;</span>, numbers)
 numbers <span class="hljs-keyword">=</span> array_sep(int, <span class="hljs-string">&quot; &quot;</span>)</code></pre></figure>
-<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_07.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=ZZCxbsJAEET7_YrRFciWnMQ2xAZLlGnSpsQUx3kFTvCduVsSWVH-PTI4UGTL0dPM7GhnHmzbOTsgo92Ahj-Pbk-NHpCn-QIZGdcwtV3vvCBI87QJgzWtS9Cz0XZLJEPPeDmdtbTOYg23e2cjBAgHqdBaKRYE2HO3Yx8qBD5tWitbot47A3GvwdmIq5tHXCGIb-0eawLUd61Gp1pVUJjd-MdRjDGDSlCryf0fNOkX7kcRHVnA96699oF9dE8mYEQEa4j-4LE979lfPui0mAPGhImy4Q_T3uvhjfto4hMoqJhw-ym6jiHJfQcbYiI2B4dwcF_RzeKvXgJ7jBOoeV6UFZYZFinysrZ5ls7LCiuUyJbI5rUt81V6vQoFliiQPauYfgE">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_07.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=RY7LbsIwEEX38xVXWSVSqsaBJmCJZb-gS2BhnBGEknGwh1b5-4ryuutzj44L_k36IcgEQ7sJHf-cwp46N6Gu6jkM-dAx9cMYoiJp975Ok_g-lBjZO9kS6TQyPs8Xp30QrBB2R_ZKgHJSi160mRMgl2HHMVkkPq970S3RiRX8Oo4uJo75Q1VYAq6IYgV133xV8Z7jv25w6g_ILLI7JemBuRjd9MVjfudLZMgKwjMyv5Vp-YqSVBCxPwSkQ_jNn4pHXgk5FSWyWd20FguDeYW63UhtqllrsUQLs4CZbaStl9VtFg0WaGA-soL-AA">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
 
 <span class="hljs-keyword">type</span> <span class="hljs-type">Equation</span> = <span class="hljs-keyword">object</span>
   test: <span class="hljs-built_in">int64</span>
   numbers: <span class="hljs-built_in">seq</span>[<span class="hljs-built_in">int</span>]
-
-<span class="hljs-keyword">proc</span> toJson(e: <span class="hljs-type">Equation</span>): <span class="hljs-built_in">string</span> =
-  <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">test</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(e.test) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">numbers</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(e.numbers) &amp; <span class="hljs-string">&quot;}&quot;</span>
 
 <span class="hljs-keyword">let</span> equation = parser(<span class="hljs-type">Equation</span>):
   <span class="hljs-keyword">let</span> t = take integer64
@@ -1428,17 +1484,13 @@ button <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;: X+&
 buttonA <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;Button A&quot;</span> <span class="hljs-keyword">&amp;</span> button
 buttonB <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;Button B&quot;</span> <span class="hljs-keyword">&amp;</span> button
 prize <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;Prize: X=&quot;</span> <span class="hljs-keyword">&amp;</span> int <span class="hljs-keyword">-&gt;</span> <span class="hljs-type">X</span> <span class="hljs-keyword">&amp;</span> <span class="hljs-string">&quot;, Y=&quot;</span> <span class="hljs-keyword">&amp;</span> int <span class="hljs-keyword">-&gt;</span> <span class="hljs-type">Y</span> <span class="hljs-keyword">$</span> {<span class="hljs-string">&quot;x&quot;</span><span class="hljs-keyword">:</span> <span class="hljs-type">X</span>, <span class="hljs-string">&quot;y&quot;</span><span class="hljs-keyword">:</span> <span class="hljs-type">Y</span>}</code></pre></figure>
-<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_13.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=fZJda5xAGIXv51cc5iJoY1M1-xEEC9nLQqFQCAm1F-M47NrqjOg0dVr638uMOpvNJrkS33k457wfTPH3sm6VNEhIaVCJx0btScUM0jhdISFcVYLUbad6jUFXH74NRvJaRegEZ_I7Idp0ggB3giOHKn8IrgkAjBFMhlrav8-MH2opToHyl9a3kfvsInR9_UdkVoaQrlccWn0alAweXS3MMOi-lnvkoH8LOhY0A8WFp67GEBegEQpqzt6Me_tHT4TbbIn1RJzAybtoz2TaK1f1Ni73i8zOM66pM8ZVl0ikEdrNQEnk6Fg_iD5wHROgZZofQDPcX1ICWLQakUOzn8KOVuxFf8QiPBwxc47dCR6MGappM5UJJ3MX51XvL9Ne7vNF-U1_T71uP7kv5q2_jNne72QWYrNQQHfTkG4p3n2cJxZ6c9nMfPmc373Nd0tQN4bjrQZu2xnYfKEZSn-kXUiI4AeF4aB-B6zvmfkqumDuJYJscAnZhBF8aLvCZGs3dLMq5BLNVtexrSZpIf2or1exLeabTRwX0uNO5Dqx-CY9Fdk6kXT9RCSJ48Sy-Wq7jmlI_gM">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_13.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=fZFNS8NAGITv-yuGnBKNmKRfEojQ3gVBKBXrYbN5aaLJbkhX7frrZfNVq7SnkJeHmdkZrsSNLColDUKWGmT0Waody7hBFERThEyojFhR1arR2Ovs9mVvpCiUj5oEl6-MaVMTA9YkkEClbyQ0A4CDDxOjkPbvgYu8kHQKpB9aL_32s_JRN8U3xVaGsZJ0e1YSCWre7Klx1yS8mAEV1yKHE2Nz7TDAotkBCTR_J-tGO2qOmI_nI2b-Y2sS7iFG1oXNjNeZt2HOej92UTfJoHzRf6TO23fug3k1ltXb9-21ESzAeyHXWXUlLR1c3feNeaO5LHs-_cuvLvP1ELSt4Tif2y4Wg_ejxUjH3WqPMRK5wj5XXy5vGm6eqHb7t_iQJa4hS8_HGNpOGC7sQnfTrRyi2esssNcw2sqx6sk0sMdkPg-CrRzxVmQSWnwenYosWpFo9kskDILQssl0MQscj_0A">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
 
 <span class="hljs-keyword">type</span>
   <span class="hljs-type">Vec</span> = <span class="hljs-keyword">object</span>
     x, y: <span class="hljs-built_in">int</span>
   <span class="hljs-type">Machine</span> = <span class="hljs-keyword">object</span>
     buttA, buttB, prize: <span class="hljs-type">Vec</span>
-
-<span class="hljs-keyword">proc</span> toJson(v: <span class="hljs-type">Vec</span>): <span class="hljs-built_in">string</span> = <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">x</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(v.x) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">y</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(v.y) &amp; <span class="hljs-string">&quot;}&quot;</span>
-<span class="hljs-keyword">proc</span> toJson(m: <span class="hljs-type">Machine</span>): <span class="hljs-built_in">string</span> =
-  <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">buttA</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(m.buttA) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">buttB</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(m.buttB) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">prize</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(m.prize) &amp; <span class="hljs-string">&quot;}&quot;</span>
 
 <span class="hljs-keyword">let</span> button = parser(<span class="hljs-type">Vec</span>):
   match <span class="hljs-string">&quot;: X+&quot;</span>
@@ -1469,13 +1521,10 @@ robot <span class="hljs-keyword">=</span> record2_sep(<span class="hljs-keyword"
 vel <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;v=&quot;</span> <span class="hljs-keyword">&gt;</span> xy
 pos <span class="hljs-keyword">=</span> <span class="hljs-string">&quot;p=&quot;</span> <span class="hljs-keyword">&gt;</span> xy
 xy <span class="hljs-keyword">=</span> record2_sep(<span class="hljs-keyword">$</span><span class="hljs-string">&quot;x&quot;</span>, int, <span class="hljs-string">&quot;,&quot;</span>, <span class="hljs-keyword">$</span><span class="hljs-string">&quot;y&quot;</span>, int)</code></pre></figure>
-<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_14.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=ZZDBTsMwEETv-xUjH6oEudCkFYdI5gM4wrHpwUmtNpB6LduYWoh_R01DhcTJGs3T6Hk190s7nNhmVNRl7E0a-UB7nVGv6g0q6nlvaDg59hEh7h-2Idt-YAlnem13RDE7gxfuOEKBuzfTRwIcB4lkxgbxw41mqxsMNkp007sjcp57RH4ObAvfXAfKBiH6wR6gCBBfrXAcWtFAYHFj7x2HEgsIiVYkM_7rkxmn_lsQjSbinKGuFvWrccVgozkYLyGkkJhTOZF-_oXTPhhfzE4EXEp3WdHvphBOCdw94ZxLAk469kcIiBlLNyz9xaatwnFo4ObDpJLI9EdGOPJnob3X-eI3SUjYsZQQTq3kBkmt5XLdWqce5RpJLas5VqvfXIuSfgA">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/y24_14.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=TY7BTsMwEETv-xUjnxLkiCatOEQyHwHH0oPjrNpAaq8cY-q_Rw0BcVo9zdPs2OAaP12DL2hpKBg5z-FMoy3odt0BLbkwMk1XCTFhSePjcSneTUFD2Fl_IkpFGC9hCAkGYXhnlwiQsGhknnukT5n5aHtMPmkM6z0RzZxwKzA_effKUk0-8ZmjhtJKY6N6NePWLzYuHKv1Xd0TcA_l3mI_uFJiFB6ecSs1AVeb3AUKatPyn5b_a2tXJWHpIdvkXBOxuwQsl_BV2Rhtue9bR2j4udZQYnb6gGz2utm_eTFPeo9smnbDdvfLnarpGw">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
 
 <span class="hljs-keyword">type</span> <span class="hljs-type">Robot</span> = <span class="hljs-keyword">object</span>
   pos, vel: <span class="hljs-keyword">tuple</span>[a: <span class="hljs-built_in">int</span>, b: <span class="hljs-built_in">int</span>]
-
-<span class="hljs-keyword">proc</span> toJson(r: <span class="hljs-type">Robot</span>): <span class="hljs-built_in">string</span> =
-  <span class="hljs-string">&quot;{</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">pos</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(r.pos) &amp; <span class="hljs-string">&quot;, </span><span class="hljs-meta">\&quot;</span><span class="hljs-string">vel</span><span class="hljs-meta">\&quot;</span><span class="hljs-string">: &quot;</span> &amp; toJson(r.vel) &amp; <span class="hljs-string">&quot;}&quot;</span>
 
 <span class="hljs-keyword">let</span> xy = tuple2Sep(integer, <span class="hljs-string">&quot;,&quot;</span>, integer)
 <span class="hljs-keyword">let</span> robot = parser(<span class="hljs-type">Robot</span>):
@@ -1515,6 +1564,257 @@ run solve</code></pre><pre class="out">Part 1: 2</pre></figure>
 <p>Two habits help on a phone. Write the parser first and look at it with <code>echo show(p, input())</code>
 before solving anything. And wrap it in <code>input(...)</code> once it works, so a parser that stops early
 fails loudly instead of quietly dropping the rest of the input.</p>
+<h2 id="idiomatic">A more idiomatic Nim API?<a class="ch-top" href="#toc">↑ Contents</a></h2>
+<p>pecan's first goal was to feel like Possum, so its names and operators are Possum's. But how
+would a Nim programmer who never met Possum write the same thing? Here is one input, 2024 day 14
+(a robot's position and velocity per line), in four styles, from most Possum to most Nim.</p>
+<p><strong>1. Possum-style.</strong> Operators and parser blocks, as in the rest of this post. Compact, and close
+to the Possum original; <code>*&gt;</code>, <code>&lt;*</code> and <code>$</code> have to be learned, and their precedence is Nim's.</p>
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/idiom_possum.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=ZY_BTsMwEETv-xWjnBLkiKatOEQyHwFSL8DBdVZtSuq1HMvEf48amQrEcfbtzswasa0br-IyOjpmDJwmOdFgMrab7R4dWRmYxquXEDHH4fFtzs6OouDZGvdBFLNnAg5soSHHC9tIALAo5B6ju6kXOUr8i73MComn_nZJNHHEkqHhTZg51Ae2TU_AOodGNJ98M-MTBwKuJtozKlWVlfx_5cC2XvpSIzdrQig9Ssha6x7ji0ddeV3h4RlLbgpKd4T0m60GtZe5hy_fpIaI7Vkwn-WrNiGY_Mq-XpMV3NQoVF5v1B5J71S7e3deP6kdkm67IrvNj95WDX0D">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+
+<span class="hljs-keyword">type</span>
+  <span class="hljs-type">Vec</span> = <span class="hljs-keyword">object</span>
+    x, y: <span class="hljs-built_in">int</span>
+  <span class="hljs-type">Robot</span> = <span class="hljs-keyword">object</span>
+    pos, vel: <span class="hljs-type">Vec</span>
+
+<span class="hljs-keyword">let</span> xy = parser(<span class="hljs-type">Vec</span>):
+  <span class="hljs-keyword">let</span> x = take integer
+  match <span class="hljs-string">&quot;,&quot;</span>
+  <span class="hljs-keyword">let</span> y = take integer
+  <span class="hljs-type">Vec</span>(x: x, y: y)
+<span class="hljs-keyword">let</span> robot = parser(<span class="hljs-type">Robot</span>):
+  <span class="hljs-keyword">let</span> p = take(<span class="hljs-string">&quot;p=&quot;</span> *&gt; xy)
+  <span class="hljs-keyword">let</span> v = take(<span class="hljs-string">&quot; v=&quot;</span> *&gt; xy)
+  <span class="hljs-type">Robot</span>(pos: p, vel: v)
+
+<span class="hljs-keyword">echo</span> show(arraySep(robot, nl), <span class="hljs-string">&quot;p=0,4 v=3,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=6,3 v=-1,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=10,3 v=-1,2&quot;</span>)</code></pre><pre class="out">[{&quot;pos&quot;: {&quot;x&quot;: 0, &quot;y&quot;: 4}, &quot;vel&quot;: {&quot;x&quot;: 3, &quot;y&quot;: -3}}, {&quot;pos&quot;: {&quot;x&quot;: 6, &quot;y&quot;: 3}, &quot;vel&quot;: {&quot;x&quot;: -1, &quot;y&quot;: -3}}, {&quot;pos&quot;: {&quot;x&quot;: 10, &quot;y&quot;: 3}, &quot;vel&quot;: {&quot;x&quot;: -1, &quot;y&quot;: 2}}]</pre></figure>
+<p><strong>2. Words instead of operators.</strong> Nim code tends to read as method calls: <code>p.after(&quot;p=&quot;)</code>,
+<code>p.sepBy(nl)</code>, <code>pairOf(a, &quot;,&quot;, b)</code>, <code>p.into(f)</code>. Each is a one-line wrapper over pecan, defined at
+the top of the sample. It reads left to right with no precedence to remember, at the cost of
+longer lines, and the types are built with procs (<code>vec</code>, <code>robot</code>) instead of a block.</p>
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/idiom_words.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=ZZLNbtswEITvfIqBepEKWvVP0IMMFbBfoEUbuAfHB5pa2yxkkiVp1UKQdy9EyX_JSVjuznycFYWRI62ORreYsG2Lipra7FklWkzH0ydMmDQVMXW0xgX4UH1Z-1ZLZTgsSaE3jH3Cb-MqD6V9IFHB7GAsORGM8wVIyAOUh9GEWmmCacj12pxZZyTELpBbP29SW-CHcD4Wc1hHO3Uu4INTep_d9fCan3RoLVX5G8phEJ-_wfaGVij3fbdecCw3qbgKF5s5PNmL4xzba2u5ufmHk61pLQoseDex3LznxYHpL7Kp4J0hxzbrwZ7ssv2YJEKHumff4Tz9XT9_YAjnRNshbEQM_koHM8SyD7F2BeJAl3aRFVjiNZe18SdH-Vt2F_P96vKjsOkuY6w7Y8CKJEqY7R-SgQHAmaMtOjADfpqtCY9tazxHQ3XRKVl_y4ZkGgpc96h0iJtUOnS5e8SKZHouEHIRASG_7NB1kAf9imTUr0h2-sst4je1xg8u8RbRh9UUcG67fPElpEoH2pPjSHjCMVRZ3q0zbUhmURDB_iY6t3l8mWliyyTjSJBw3A6bMskGi6jM8vj3U11njJE8GPiD-df3PEdiyzF_QlPO-Gj2om35lc_QlKPJUE7Gl3qaZOw_">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, pecan]
+
+<span class="hljs-comment"># Words instead of operators: each is one line over pecan.</span>
+<span class="hljs-keyword">proc</span> after[<span class="hljs-type">T</span>](p: <span class="hljs-type">Parser</span>[<span class="hljs-type">T</span>]; prefix: <span class="hljs-built_in">string</span>): <span class="hljs-type">Parser</span>[<span class="hljs-type">T</span>] {.<span class="hljs-built_in">untyped</span>.} = prefix *&gt; p
+<span class="hljs-keyword">proc</span> pairOf[<span class="hljs-type">A</span>, <span class="hljs-type">B</span>](a: <span class="hljs-type">Parser</span>[<span class="hljs-type">A</span>]; sep: <span class="hljs-built_in">string</span>; b: <span class="hljs-type">Parser</span>[<span class="hljs-type">B</span>]): <span class="hljs-type">Parser</span>[<span class="hljs-keyword">tuple</span>[a: <span class="hljs-type">A</span>, b: <span class="hljs-type">B</span>]] {.<span class="hljs-built_in">untyped</span>.} = tuple2Sep(a, sep, b)
+<span class="hljs-keyword">proc</span> sepBy[<span class="hljs-type">T</span>](p: <span class="hljs-type">Parser</span>[<span class="hljs-type">T</span>]; sep: <span class="hljs-type">Parser</span>[<span class="hljs-built_in">string</span>]): <span class="hljs-type">Parser</span>[<span class="hljs-built_in">seq</span>[<span class="hljs-type">T</span>]] {.<span class="hljs-built_in">untyped</span>.} = arraySep(p, sep)
+<span class="hljs-keyword">proc</span> into[<span class="hljs-type">A</span>, <span class="hljs-type">B</span>](p: <span class="hljs-type">Parser</span>[<span class="hljs-type">A</span>]; f: <span class="hljs-keyword">proc</span> (a: <span class="hljs-type">A</span>): <span class="hljs-type">B</span> {.closure.}): <span class="hljs-type">Parser</span>[<span class="hljs-type">B</span>] {.<span class="hljs-built_in">untyped</span>.} = p.map(f)
+
+<span class="hljs-keyword">type</span>
+  <span class="hljs-type">Vec</span> = <span class="hljs-keyword">object</span>
+    x, y: <span class="hljs-built_in">int</span>
+  <span class="hljs-type">Robot</span> = <span class="hljs-keyword">object</span>
+    pos, vel: <span class="hljs-type">Vec</span>
+
+<span class="hljs-keyword">proc</span> vec(t: <span class="hljs-keyword">tuple</span>[a: <span class="hljs-built_in">int</span>, b: <span class="hljs-built_in">int</span>]): <span class="hljs-type">Vec</span> = <span class="hljs-type">Vec</span>(x: t.a, y: t.b)
+<span class="hljs-keyword">proc</span> robot(t: <span class="hljs-keyword">tuple</span>[a: <span class="hljs-type">Vec</span>, b: <span class="hljs-type">Vec</span>]): <span class="hljs-type">Robot</span> = <span class="hljs-type">Robot</span>(pos: t.a, vel: t.b)
+
+<span class="hljs-keyword">let</span> xy = pairOf(integer, <span class="hljs-string">&quot;,&quot;</span>, integer).into(vec)
+<span class="hljs-keyword">let</span> robots = pairOf(xy.after(<span class="hljs-string">&quot;p=&quot;</span>), <span class="hljs-string">&quot; &quot;</span>, xy.after(<span class="hljs-string">&quot;v=&quot;</span>)).into(robot).sepBy(nl)
+
+<span class="hljs-keyword">echo</span> show(robots, <span class="hljs-string">&quot;p=0,4 v=3,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=6,3 v=-1,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=10,3 v=-1,2&quot;</span>)</code></pre><pre class="out">[{&quot;pos&quot;: {&quot;x&quot;: 0, &quot;y&quot;: 4}, &quot;vel&quot;: {&quot;x&quot;: 3, &quot;y&quot;: -3}}, {&quot;pos&quot;: {&quot;x&quot;: 6, &quot;y&quot;: 3}, &quot;vel&quot;: {&quot;x&quot;: -1, &quot;y&quot;: -3}}, {&quot;pos&quot;: {&quot;x&quot;: 10, &quot;y&quot;: 3}, &quot;vel&quot;: {&quot;x&quot;: -1, &quot;y&quot;: 2}}]</pre></figure>
+<p><strong>3. Scanning by hand.</strong> The idiom of Nim's own <code>std/parseutils</code> and <code>std/strscans</code>: a cursor
+and calls that read something and return <code>bool</code>, chained with <code>and</code>. No closures and no
+combinators to learn, ordinary control flow (a <code>for</code> over lines, an <code>if</code> per line), and pecan's
+parsers still do the reading (<code>s.get(integer, v.x)</code>) and its error messages still work.
+pecan now has the three procs this needs: <code>initScan</code>, <code>lit</code> and <code>get</code> (plus <code>atEnd</code>).</p>
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/idiom_scan.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=bVE9b9swFNz5Kw7qIqG06o-ggwoBWboU7dIAXlwPNPnsMGH4WD5Gjf59ITkqkKATcbx79-5Iw3YV_RPHERt1GuFoCHxRzozYrrc32CjLjpR_SpwLpLhPBxmj9awhJT8XH0QjkTXxqFQZEylgTxY9-PRAtigAeNEYO_g4oZ984vKWTiwaA4VumlTqA-4KJZxGyHRyhMGdNVEj-EeaMySTheblHcjYe1gTAjIZJzDRQcwo8Gf4gj-cH8m1KmW2s2JPtpYOg8mz6xcMV7An23Q4MQf0CpD2QqX2sdCFssbQvjRX6zb4Ule6WuA72dgoNdnlqad0EPp9mDsf0eP2cFRnzgg-EnyEpODLdx9J6ir1a32Dod_p1e5XTP1nvcPQrzavcLNe8LZqOoU5s6CHj75MRerJtHklMno4OpvnUOp5-0T485I-9f_iL0-S28TypiKG_6kGCsulKV-j6-YvvLZtjXPICqAgdCXI3jOquW-lF1mgiI_YaFTddEs5c_5BIuZCtTRqnin8TTjW14lG_QU">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, strutils, pecan]
+
+<span class="hljs-keyword">type</span>
+  <span class="hljs-type">Vec</span> = <span class="hljs-keyword">object</span>
+    x, y: <span class="hljs-built_in">int</span>
+  <span class="hljs-type">Robot</span> = <span class="hljs-keyword">object</span>
+    pos, vel: <span class="hljs-type">Vec</span>
+
+<span class="hljs-comment"># Step by step on a Scan, like std/parseutils: each call reads and says if it worked.</span>
+<span class="hljs-keyword">proc</span> readVec(s: <span class="hljs-keyword">var</span> <span class="hljs-type">Scan</span>; v: <span class="hljs-keyword">var</span> <span class="hljs-type">Vec</span>): <span class="hljs-built_in">bool</span> =
+  s.get(integer, v.x) <span class="hljs-keyword">and</span> s.lit(<span class="hljs-string">&quot;,&quot;</span>) <span class="hljs-keyword">and</span> s.get(integer, v.y)
+
+<span class="hljs-keyword">var</span> robots: <span class="hljs-built_in">seq</span>[<span class="hljs-type">Robot</span>] = @[]
+<span class="hljs-keyword">for</span> line <span class="hljs-keyword">in</span> splitLines(<span class="hljs-string">&quot;p=0,4 v=3,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=6,3 v=-1,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=10,3 v=-1,2&quot;</span>):
+  <span class="hljs-keyword">var</span> s = initScan(line)
+  <span class="hljs-keyword">var</span> r = default(<span class="hljs-type">Robot</span>)
+  <span class="hljs-keyword">if</span> s.lit(<span class="hljs-string">&quot;p=&quot;</span>) <span class="hljs-keyword">and</span> s.readVec(r.pos) <span class="hljs-keyword">and</span> s.lit(<span class="hljs-string">&quot; v=&quot;</span>) <span class="hljs-keyword">and</span> s.readVec(r.vel) <span class="hljs-keyword">and</span> s.atEnd:
+    robots.add r
+  <span class="hljs-keyword">else</span>:
+    <span class="hljs-keyword">echo</span> <span class="hljs-string">&quot;line &quot;</span>, robots.len + <span class="hljs-number">1</span>, <span class="hljs-string">&quot;: &quot;</span>, errorMessage(s)
+<span class="hljs-keyword">echo</span> toJson(robots)</code></pre><pre class="out">[{&quot;pos&quot;: {&quot;x&quot;: 0, &quot;y&quot;: 4}, &quot;vel&quot;: {&quot;x&quot;: 3, &quot;y&quot;: -3}}, {&quot;pos&quot;: {&quot;x&quot;: 6, &quot;y&quot;: 3}, &quot;vel&quot;: {&quot;x&quot;: -1, &quot;y&quot;: -3}}, {&quot;pos&quot;: {&quot;x&quot;: 10, &quot;y&quot;: 3}, &quot;vel&quot;: {&quot;x&quot;: -1, &quot;y&quot;: 2}}]</pre></figure>
+<p><strong>4. No parser.</strong> For many Advent of Code inputs a parser is more than needed: <code>ints(line)</code>
+from the app's <code>std/aoc</code> takes every integer on a line, signs included.</p>
+<figure class="run"><figcaption><b>Nimony, compiled and run by the app</b><span>pecan/idiom_ints.nim</span><a class="try" href="https://pietroppeter.github.io/aoc-nimony/#s=RY3NTsMwEITvfopRONBIDuSn4lApb4B4gZKDcZbWwt21vCZS3h4lBXH7ZkYz48Q3HG7CKzrzsWKmJcrFzG5F3_ZHdMbLTCbckuQCLfPzWVf2QSy05O8Solo48ZMxD3gTJJeVMlyBi_G0F5z4R0XgoocaxX2RghbK62bRhTKEUa6EGJiezKfknRAYmmIor4FJD1UaW3vEMg62Gd45jS92wDI23a_s2j_dV_XJAJEKGOP9dxusDUD-KqiSKCoLPreTRWV37DYEFor3qP-Phsn8AA">Open in the app</a></figcaption><pre><code class="nim hljs"><span class="hljs-keyword">import</span> std/[syncio, strutils, aoc]
+
+<span class="hljs-comment"># No parser at all: std/aoc's ints() takes every integer on the line.</span>
+<span class="hljs-keyword">for</span> line <span class="hljs-keyword">in</span> splitLines(<span class="hljs-string">&quot;p=0,4 v=3,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=6,3 v=-1,-3</span><span class="hljs-meta">\n</span><span class="hljs-string">p=10,3 v=-1,2&quot;</span>):
+  <span class="hljs-keyword">let</span> n = ints(line)
+  <span class="hljs-keyword">echo</span> <span class="hljs-string">&quot;pos &quot;</span>, n[<span class="hljs-number">0</span>], <span class="hljs-string">&quot;,&quot;</span>, n[<span class="hljs-number">1</span>], <span class="hljs-string">&quot;  vel &quot;</span>, n[<span class="hljs-number">2</span>], <span class="hljs-string">&quot;,&quot;</span>, n[<span class="hljs-number">3</span>]</code></pre><pre class="out">pos 0,4  vel 3,-3
+pos 6,3  vel -1,-3
+pos 10,3  vel -1,2</pre></figure>
+<p>What I take from this:</p>
+<ul>
+<li><strong>The parser block is already the idiomatic part.</strong> <code>take</code>, <code>match</code> and a Nim value at the end
+is how Nim reads: style 3 is the same thing written out, and styles 1 and 2 use it or could.</li>
+<li><strong>Operators are Possum's charm, and Nim's weak spot.</strong> Precedence by first character makes
+<code>*&gt;</code>, <code>&lt;*</code>, <code>|</code> and <code>$</code> subtle together. If pecan grows beyond a Possum port, the word forms
+(<code>after</code>, <code>before</code>, <code>between</code>, <code>sepBy</code>, <code>into</code>) are worth adding next to the operators, not
+instead of them.</li>
+<li><strong>Names.</strong> <code>arraySep</code> and <code>tuple2Sep</code> are Possum's; a Nim library would say <code>sepBy</code> and
+<code>pairOf</code>, and give <code>seq</code> and objects rather than &quot;arrays&quot; and &quot;records&quot;.</li>
+<li><strong>Scanning by hand scales down, combinators scale up.</strong> For a line of numbers, style 3 or 4;
+for nested packets (2022 day 13) or a grammar, combinators and <code>lazy</code> recursion pay off.</li>
+</ul>
+<h2 id="reference">Reference: every parser, with an example<a class="ch-top" href="#toc">↑ Contents</a></h2>
+<p>Every parser and combinator in pecan, with its Possum name (when it has one), what it does, and
+an example: the code passed to <code>show</code>, and what the app printed. All the examples ran in one
+program, <a href="https://github.com/pietroppeter/aoc-nimony/blob/main/blog/snippets/pecan/reference.nim"><code>reference.nim</code></a>.</p>
+<div id="tabella-05ba7d0d" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-05ba7d0d-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-05ba7d0d-title" class="tb_title tb_heading_last">Text</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>&quot;abc&quot;</code>, <code>str(&quot;abc&quot;)</code></td><td class="tb_row tb_left"><code>&quot;abc&quot;</code></td><td class="tb_row tb_left">exactly this text</td><td class="tb_row tb_left"><code>show(&quot;ab&quot;, &quot;abc&quot;)</code></td><td class="tb_row tb_left"><code>&quot;ab&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>charRange(a, b)</code></td><td class="tb_row tb_left"><code>&quot;a&quot;..&quot;z&quot;</code></td><td class="tb_row tb_left">one character in a range</td><td class="tb_row tb_left"><code>show(charRange('a', 'f'), &quot;cat&quot;)</code></td><td class="tb_row tb_left"><code>&quot;c&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>charIn(set, what)</code></td><td class="tb_row tb_left">–</td><td class="tb_row tb_left">one character from a Nim set (<code>what</code> names it in errors)</td><td class="tb_row tb_left"><code>show(charIn({'#', '.'}, &quot;a cell&quot;), &quot;#..&quot;)</code></td><td class="tb_row tb_left"><code>&quot;#&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>charsIn(set, what)</code></td><td class="tb_row tb_left">–</td><td class="tb_row tb_left">one or more characters from a set</td><td class="tb_row tb_left"><code>show(charsIn({'#', '.'}, &quot;cells&quot;), &quot;#..#x&quot;)</code></td><td class="tb_row tb_left"><code>&quot;#..#&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>anyChar</code></td><td class="tb_row tb_left"><code>char</code></td><td class="tb_row tb_left">one character (a byte)</td><td class="tb_row tb_left"><code>show(anyChar, &quot;xyz&quot;)</code></td><td class="tb_row tb_left"><code>&quot;x&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>ascii</code></td><td class="tb_row tb_left"><code>ascii</code></td><td class="tb_row tb_left">one ASCII character</td><td class="tb_row tb_left"><code>show(ascii, &quot;xyz&quot;)</code></td><td class="tb_row tb_left"><code>&quot;x&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>alpha</code>, <code>alphas</code></td><td class="tb_row tb_left"><code>alpha</code>, <code>alphas</code></td><td class="tb_row tb_left">one letter, one or more letters</td><td class="tb_row tb_left"><code>show(alphas, &quot;abc12&quot;)</code></td><td class="tb_row tb_left"><code>&quot;abc&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>lower</code>, <code>lowers</code></td><td class="tb_row tb_left"><code>lower</code>, <code>lowers</code></td><td class="tb_row tb_left">lower-case letters</td><td class="tb_row tb_left"><code>show(lowers, &quot;abcDE&quot;)</code></td><td class="tb_row tb_left"><code>&quot;abc&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>upper</code>, <code>uppers</code></td><td class="tb_row tb_left"><code>upper</code>, <code>uppers</code></td><td class="tb_row tb_left">upper-case letters</td><td class="tb_row tb_left"><code>show(uppers, &quot;ABcd&quot;)</code></td><td class="tb_row tb_left"><code>&quot;AB&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>numeral</code>, <code>numerals</code></td><td class="tb_row tb_left"><code>numeral</code>, <code>numerals</code></td><td class="tb_row tb_left">digits, as text</td><td class="tb_row tb_left"><code>show(numerals, &quot;0042x&quot;)</code></td><td class="tb_row tb_left"><code>&quot;0042&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>alnum</code>, <code>alnums</code></td><td class="tb_row tb_left"><code>alnum</code>, <code>alnums</code></td><td class="tb_row tb_left">letters and digits</td><td class="tb_row tb_left"><code>show(alnums, &quot;a1b2-c&quot;)</code></td><td class="tb_row tb_left"><code>&quot;a1b2&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>word</code></td><td class="tb_row tb_left"><code>word</code></td><td class="tb_row tb_left">letters, digits, <code>_</code> and <code>-</code></td><td class="tb_row tb_left"><code>show(word, &quot;a_b-c d&quot;)</code></td><td class="tb_row tb_left"><code>&quot;a_b-c&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>token</code></td><td class="tb_row tb_left"><code>token</code></td><td class="tb_row tb_left">anything up to whitespace</td><td class="tb_row tb_left"><code>show(token, &quot;x=1; y&quot;)</code></td><td class="tb_row tb_left"><code>&quot;x=1;&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>line</code></td><td class="tb_row tb_left"><code>line</code></td><td class="tb_row tb_left">the rest of the line (maybe empty)</td><td class="tb_row tb_left"><code>show(line, &quot;first\nsecond&quot;)</code></td><td class="tb_row tb_left"><code>&quot;first&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>charsUntil(stop)</code></td><td class="tb_row tb_left"><code>chars_until(stop)</code></td><td class="tb_row tb_left">characters up to <code>stop</code></td><td class="tb_row tb_left"><code>show(charsUntil(&quot; -&gt; &quot;), &quot;abc -&gt; def&quot;)</code></td><td class="tb_row tb_left"><code>&quot;abc&quot;</code></td></tr>
+</tbody>
+</table>
+</div>
+<div id="tabella-162913e8" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-162913e8-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-162913e8-title" class="tb_title tb_heading_last">Whitespace</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>space</code>, <code>spaces</code></td><td class="tb_row tb_left"><code>space</code>, <code>spaces</code></td><td class="tb_row tb_left">blanks on a line</td><td class="tb_row tb_left"><code>show(spaces, &quot;  \tx&quot;)</code></td><td class="tb_row tb_left"><code>&quot;  \t&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>newline</code>, <code>nl</code></td><td class="tb_row tb_left"><code>newline</code>, <code>nl</code></td><td class="tb_row tb_left">one line break</td><td class="tb_row tb_left"><code>show(nl, &quot;\nx&quot;)</code></td><td class="tb_row tb_left"><code>&quot;\n&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>newlines</code>, <code>nls</code></td><td class="tb_row tb_left"><code>newlines</code>, <code>nls</code></td><td class="tb_row tb_left">one or more line breaks</td><td class="tb_row tb_left"><code>show(nls, &quot;\n\n\nx&quot;)</code></td><td class="tb_row tb_left"><code>&quot;\n\n\n&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>whitespace</code>, <code>ws</code></td><td class="tb_row tb_left"><code>whitespace</code>, <code>ws</code></td><td class="tb_row tb_left">blanks and line breaks</td><td class="tb_row tb_left"><code>show(ws, &quot; \n x&quot;)</code></td><td class="tb_row tb_left"><code>&quot; \n &quot;</code></td></tr>
+</tbody>
+</table>
+</div>
+<div id="tabella-1c18f707" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-1c18f707-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-1c18f707-title" class="tb_title tb_heading_last">Numbers</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>digit</code></td><td class="tb_row tb_left"><code>digit</code></td><td class="tb_row tb_left">one digit, as a number</td><td class="tb_row tb_left"><code>show(digit, &quot;75&quot;)</code></td><td class="tb_row tb_left"><code>7</code></td></tr>
+<tr><td class="tb_row tb_left"><code>integer</code></td><td class="tb_row tb_left"><code>integer</code>, <code>int</code></td><td class="tb_row tb_left">an integer with its sign (<code>int</code>: 32 bits in the app)</td><td class="tb_row tb_left"><code>show(integer, &quot;-12x&quot;)</code></td><td class="tb_row tb_left"><code>-12</code></td></tr>
+<tr><td class="tb_row tb_left"><code>integer64</code></td><td class="tb_row tb_left">–</td><td class="tb_row tb_left">an integer as <code>int64</code></td><td class="tb_row tb_left"><code>show(integer64, &quot;9876543210&quot;)</code></td><td class="tb_row tb_left"><code>9876543210</code></td></tr>
+<tr><td class="tb_row tb_left"><code>intRange(lo, hi)</code></td><td class="tb_row tb_left"><code>1..9</code></td><td class="tb_row tb_left">one integer in a range</td><td class="tb_row tb_left"><code>show(intRange(1, 9), &quot;78&quot;)</code></td><td class="tb_row tb_left"><code>7</code></td></tr>
+<tr><td class="tb_row tb_left"><code>hexDigit</code></td><td class="tb_row tb_left"><code>hex_digit</code></td><td class="tb_row tb_left">one hex digit, as a number</td><td class="tb_row tb_left"><code>show(hexDigit, &quot;c&quot;)</code></td><td class="tb_row tb_left"><code>12</code></td></tr>
+</tbody>
+</table>
+</div>
+<div id="tabella-1d3ff74f" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-1d3ff74f-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-1d3ff74f-title" class="tb_title tb_heading_last">Operators</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>a \| b</code></td><td class="tb_row tb_left"><code>a \| b</code></td><td class="tb_row tb_left"><code>a</code>, or else <code>b</code></td><td class="tb_row tb_left"><code>show(&quot;on&quot; | &quot;off&quot;, &quot;off&quot;)</code></td><td class="tb_row tb_left"><code>&quot;off&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>a *&gt; b</code></td><td class="tb_row tb_left"><code>a &gt; b</code></td><td class="tb_row tb_left">both, keep <code>b</code></td><td class="tb_row tb_left"><code>show(&quot;x=&quot; *&gt; integer, &quot;x=5&quot;)</code></td><td class="tb_row tb_left"><code>5</code></td></tr>
+<tr><td class="tb_row tb_left"><code>a &lt;* b</code></td><td class="tb_row tb_left"><code>a &lt; b</code></td><td class="tb_row tb_left">both, keep <code>a</code></td><td class="tb_row tb_left"><code>show(integer &lt;* &quot;%&quot;, &quot;50%&quot;)</code></td><td class="tb_row tb_left"><code>50</code></td></tr>
+<tr><td class="tb_row tb_left"><code>a + b</code></td><td class="tb_row tb_left"><code>a + b</code></td><td class="tb_row tb_left">both, values merged</td><td class="tb_row tb_left"><code>show(alpha + numeral, &quot;a7&quot;)</code></td><td class="tb_row tb_left"><code>&quot;a7&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>p $ v</code></td><td class="tb_row tb_left"><code>p $ V</code></td><td class="tb_row tb_left"><code>p</code>, give <code>v</code></td><td class="tb_row tb_left"><code>show(&quot;#&quot; $ 1, &quot;#&quot;)</code></td><td class="tb_row tb_left"><code>1</code></td></tr>
+<tr><td class="tb_row tb_left"><code>p * n</code></td><td class="tb_row tb_left"><code>p * N</code></td><td class="tb_row tb_left"><code>p</code> exactly <code>n</code> times, merged</td><td class="tb_row tb_left"><code>show(digit * 3, &quot;12345&quot;)</code></td><td class="tb_row tb_left"><code>6</code></td></tr>
+</tbody>
+</table>
+</div>
+<div id="tabella-0c5f6da6" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-0c5f6da6-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-0c5f6da6-title" class="tb_title tb_heading_last">Values</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>p.map(f)</code></td><td class="tb_row tb_left"><code>p -&gt; X $ F(X)</code></td><td class="tb_row tb_left">transform the value</td><td class="tb_row tb_left"><code>show(integer.map(proc (x: int): int {.closure.} = x * x), &quot;12&quot;)</code></td><td class="tb_row tb_left"><code>144</code></td></tr>
+<tr><td class="tb_row tb_left"><code>p.check(ok, what)</code></td><td class="tb_row tb_left"><code>p -&gt; Pattern</code></td><td class="tb_row tb_left">fail unless <code>ok(value)</code></td><td class="tb_row tb_left"><code>show(integer.check(proc (x: int): bool {.closure.} = x &gt; 0, &quot;a positive number&quot;), &quot;0&quot;)</code></td><td class="tb_row tb_left"><code>error: column 1: expected a positive number</code></td></tr>
+<tr><td class="tb_row tb_left"><code>p.andThen(f)</code></td><td class="tb_row tb_left"><code>p -&gt; X &amp; q(X)</code></td><td class="tb_row tb_left">the value picks the next parser</td><td class="tb_row tb_left"><code>show((digit &lt;* &quot;:&quot;).andThen(proc (n: int): Parser[seq[string]] {.closure.} = tupleOf(alpha, &quot;&quot;, n)), &quot;2:abc&quot;)</code></td><td class="tb_row tb_left"><code>[&quot;a&quot;, &quot;b&quot;]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>cond(c, a, b)</code></td><td class="tb_row tb_left"><code>c ? a : b</code></td><td class="tb_row tb_left">if <code>c</code> matches then <code>a</code>, else <code>b</code></td><td class="tb_row tb_left"><code>show(cond(&quot;-&quot;, integer, constant(0)), &quot;x&quot;)</code></td><td class="tb_row tb_left"><code>0</code></td></tr>
+<tr><td class="tb_row tb_left"><code>constant(v)</code></td><td class="tb_row tb_left"><code>const(V)</code></td><td class="tb_row tb_left">match nothing, give <code>v</code></td><td class="tb_row tb_left"><code>show(constant(&quot;hi&quot;), &quot;&quot;)</code></td><td class="tb_row tb_left"><code>&quot;hi&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>withDefault(p, d)</code></td><td class="tb_row tb_left"><code>default(p, D)</code></td><td class="tb_row tb_left"><code>p</code>, or else <code>d</code></td><td class="tb_row tb_left"><code>show(withDefault(integer, -1), &quot;x&quot;)</code></td><td class="tb_row tb_left"><code>-1</code></td></tr>
+<tr><td class="tb_row tb_left"><code>parser(T): ...</code></td><td class="tb_row tb_left"><code>p -&gt; A &amp; ... $ V</code></td><td class="tb_row tb_left">steps with <code>take</code> and <code>match</code>, a value at the end</td><td class="tb_row tb_left"><code>let area = parser(int):; let a = take integer; match &quot;x&quot;; let b = take integer; a * b; show(area, &quot;6x7&quot;)</code></td><td class="tb_row tb_left"><code>42</code></td></tr>
+</tbody>
+</table>
+</div>
+<div id="tabella-de3dbb35" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-de3dbb35-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-de3dbb35-title" class="tb_title tb_heading_last">Combinators</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>maybe(p)</code></td><td class="tb_row tb_left"><code>maybe(p)</code></td><td class="tb_row tb_left"><code>p</code>, or the empty value</td><td class="tb_row tb_left"><code>show(maybe(integer), &quot;x&quot;)</code></td><td class="tb_row tb_left"><code>0</code></td></tr>
+<tr><td class="tb_row tb_left"><code>skip(p)</code></td><td class="tb_row tb_left"><code>skip(p)</code></td><td class="tb_row tb_left"><code>p</code>, value dropped (<code>Null</code>)</td><td class="tb_row tb_left"><code>show(skip(integer), &quot;12&quot;)</code></td><td class="tb_row tb_left"><code>null</code></td></tr>
+<tr><td class="tb_row tb_left"><code>peek(p)</code></td><td class="tb_row tb_left"><code>peek(p)</code></td><td class="tb_row tb_left"><code>p</code>, without moving on</td><td class="tb_row tb_left"><code>show(peek(alphas) + alpha, &quot;abc&quot;)</code></td><td class="tb_row tb_left"><code>&quot;abca&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>unless(p, x)</code></td><td class="tb_row tb_left"><code>unless(p, x)</code></td><td class="tb_row tb_left"><code>p</code>, but not where <code>x</code> matches</td><td class="tb_row tb_left"><code>show(many(unless(alpha, &quot;z&quot;)), &quot;abzab&quot;)</code></td><td class="tb_row tb_left"><code>&quot;ab&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>many(p)</code></td><td class="tb_row tb_left"><code>many(p)</code></td><td class="tb_row tb_left">one or more <code>p</code>, merged</td><td class="tb_row tb_left"><code>show(many(digit), &quot;123x&quot;)</code></td><td class="tb_row tb_left"><code>6</code></td></tr>
+<tr><td class="tb_row tb_left"><code>maybeMany(p)</code></td><td class="tb_row tb_left"><code>maybe_many(p)</code></td><td class="tb_row tb_left">zero or more, merged</td><td class="tb_row tb_left"><code>show(maybeMany(digit), &quot;x&quot;)</code></td><td class="tb_row tb_left"><code>0</code></td></tr>
+<tr><td class="tb_row tb_left"><code>manySep(p, sep)</code></td><td class="tb_row tb_left"><code>many_sep(p, sep)</code></td><td class="tb_row tb_left">one or more with <code>sep</code>, merged</td><td class="tb_row tb_left"><code>show(manySep(digit, &quot;+&quot;), &quot;1+2+3&quot;)</code></td><td class="tb_row tb_left"><code>6</code></td></tr>
+<tr><td class="tb_row tb_left"><code>manyUntil(p, stop)</code></td><td class="tb_row tb_left"><code>many_until(p, stop)</code></td><td class="tb_row tb_left">one or more, merged, up to <code>stop</code></td><td class="tb_row tb_left"><code>show(manyUntil(alpha, &quot;c&quot;), &quot;abcd&quot;)</code></td><td class="tb_row tb_left"><code>&quot;ab&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>find(p)</code></td><td class="tb_row tb_left"><code>find(p)</code></td><td class="tb_row tb_left">skip to the first match of <code>p</code></td><td class="tb_row tb_left"><code>show(find(integer), &quot;id: 42&quot;)</code></td><td class="tb_row tb_left"><code>42</code></td></tr>
+<tr><td class="tb_row tb_left"><code>findBefore(p, stop)</code></td><td class="tb_row tb_left"><code>find_before(p, stop)</code></td><td class="tb_row tb_left">like <code>find</code>, failing at <code>stop</code></td><td class="tb_row tb_left"><code>show(findBefore(integer, nl), &quot;ab\n12&quot;)</code></td><td class="tb_row tb_left"><code>error: column 3: expected an integer</code></td></tr>
+<tr><td class="tb_row tb_left"><code>findAll(p)</code></td><td class="tb_row tb_left"><code>find_all(p)</code></td><td class="tb_row tb_left">every match in the rest of the text</td><td class="tb_row tb_left"><code>show(findAll(integer), &quot;a1 b2 c3&quot;)</code></td><td class="tb_row tb_left"><code>[1, 2, 3]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>surround(p, fill)</code></td><td class="tb_row tb_left"><code>surround(p, fill)</code></td><td class="tb_row tb_left"><code>fill</code>, <code>p</code>, <code>fill</code></td><td class="tb_row tb_left"><code>show(surround(integer, &quot;|&quot;), &quot;|7|&quot;)</code></td><td class="tb_row tb_left"><code>7</code></td></tr>
+<tr><td class="tb_row tb_left"><code>oneOrBoth(a, b)</code></td><td class="tb_row tb_left"><code>one_or_both(a, b)</code></td><td class="tb_row tb_left"><code>a + b</code>, or <code>a</code>, or <code>b</code></td><td class="tb_row tb_left"><code>show(oneOrBoth(alphas, numerals), &quot;42&quot;)</code></td><td class="tb_row tb_left"><code>&quot;42&quot;</code></td></tr>
+<tr><td class="tb_row tb_left"><code>lazy(f)</code></td><td class="tb_row tb_left">(recursion)</td><td class="tb_row tb_left">a parser that uses itself</td><td class="tb_row tb_left"><code>show(lazy(proc (): Parser[int] {.closure.} = integer), &quot;5&quot;)</code></td><td class="tb_row tb_left"><code>5</code></td></tr>
+<tr><td class="tb_row tb_left"><code>succeed</code></td><td class="tb_row tb_left"><code>succeed</code></td><td class="tb_row tb_left">match nothing</td><td class="tb_row tb_left"><code>show(succeed, &quot;x&quot;)</code></td><td class="tb_row tb_left"><code>null</code></td></tr>
+<tr><td class="tb_row tb_left"><code>endOfInput</code>, <code>eoi</code></td><td class="tb_row tb_left"><code>end_of_input</code>, <code>end</code></td><td class="tb_row tb_left">only at the end</td><td class="tb_row tb_left"><code>show(integer &lt;* eoi, &quot;12&quot;)</code></td><td class="tb_row tb_left"><code>12</code></td></tr>
+<tr><td class="tb_row tb_left"><code>input(p)</code></td><td class="tb_row tb_left"><code>input(p)</code></td><td class="tb_row tb_left">trims whitespace, <code>p</code> must read all</td><td class="tb_row tb_left"><code>show(input(integer), &quot; 12 \n&quot;)</code></td><td class="tb_row tb_left"><code>12</code></td></tr>
+</tbody>
+</table>
+</div>
+<div id="tabella-661a11cb" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-661a11cb-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-661a11cb-title" class="tb_title tb_heading_last">Collections</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>arrayOf(p)</code></td><td class="tb_row tb_left"><code>array(p)</code></td><td class="tb_row tb_left">one or more <code>p</code>, as a seq</td><td class="tb_row tb_left"><code>show(arrayOf(digit), &quot;123&quot;)</code></td><td class="tb_row tb_left"><code>[1, 2, 3]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>arraySep(p, sep)</code></td><td class="tb_row tb_left"><code>array_sep(p, sep)</code></td><td class="tb_row tb_left">one or more with <code>sep</code> between</td><td class="tb_row tb_left"><code>show(arraySep(integer, &quot;, &quot;), &quot;1, 2, 3&quot;)</code></td><td class="tb_row tb_left"><code>[1, 2, 3]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>arrayUntil(p, stop)</code></td><td class="tb_row tb_left"><code>array_until(p, stop)</code></td><td class="tb_row tb_left">one or more, up to <code>stop</code></td><td class="tb_row tb_left"><code>show(arrayUntil(alpha, &quot;!&quot;), &quot;ab!c&quot;)</code></td><td class="tb_row tb_left"><code>[&quot;a&quot;, &quot;b&quot;]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>maybeArray(p)</code>, <code>maybeArraySep(p, sep)</code></td><td class="tb_row tb_left"><code>maybe_array</code>, <code>maybe_array_sep</code></td><td class="tb_row tb_left">zero or more</td><td class="tb_row tb_left"><code>show(maybeArraySep(integer, &quot;,&quot;), &quot;[]&quot;)</code></td><td class="tb_row tb_left"><code>[]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>tupleOf(p, sep, n)</code></td><td class="tb_row tb_left"><code>tuple_sep(p, sep, N)</code></td><td class="tb_row tb_left">exactly <code>n</code>, as a seq</td><td class="tb_row tb_left"><code>show(tupleOf(integer, &quot;x&quot;, 3), &quot;2x3x4x5&quot;)</code></td><td class="tb_row tb_left"><code>[2, 3, 4]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>tuple2(a, b)</code>, <code>tuple2Sep(a, sep, b)</code></td><td class="tb_row tb_left"><code>tuple2</code>, <code>tuple2_sep</code></td><td class="tb_row tb_left">a pair (fields <code>a</code>, <code>b</code>)</td><td class="tb_row tb_left"><code>show(tuple2Sep(alphas, &quot;=&quot;, integer), &quot;x=5&quot;)</code></td><td class="tb_row tb_left"><code>[&quot;x&quot;, 5]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>tuple3(a, b, c)</code>, <code>tuple3Sep(a, s1, b, s2, c)</code></td><td class="tb_row tb_left"><code>tuple3</code>, <code>tuple3_sep</code></td><td class="tb_row tb_left">a triple (<code>a</code>, <code>b</code>, <code>c</code>)</td><td class="tb_row tb_left"><code>show(tuple3Sep(integer, &quot;x&quot;, integer, &quot;x&quot;, integer), &quot;2x3x4&quot;)</code></td><td class="tb_row tb_left"><code>[2, 3, 4]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>rows(p, colSep, rowSep)</code></td><td class="tb_row tb_left"><code>rows(p, col, row)</code></td><td class="tb_row tb_left">a seq of rows</td><td class="tb_row tb_left"><code>show(rows(digit, &quot;&quot;, nl), &quot;12\n34&quot;)</code></td><td class="tb_row tb_left"><code>[[1, 2], [3, 4]]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>rowsPadded(p, c, r, pad)</code></td><td class="tb_row tb_left"><code>rows_padded</code></td><td class="tb_row tb_left">rows, short ones padded</td><td class="tb_row tb_left"><code>show(rowsPadded(digit, &quot;&quot;, nl, 0), &quot;12\n3&quot;)</code></td><td class="tb_row tb_left"><code>[[1, 2], [3, 0]]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>columns(p, c, r)</code>, <code>columnsPadded(...)</code></td><td class="tb_row tb_left"><code>columns</code>, <code>columns_padded</code></td><td class="tb_row tb_left">a seq of columns</td><td class="tb_row tb_left"><code>show(columns(digit, &quot;&quot;, nl), &quot;12\n34&quot;)</code></td><td class="tb_row tb_left"><code>[[1, 3], [2, 4]]</code></td></tr>
+<tr><td class="tb_row tb_left"><code>objectSep(k, pairSep, v, sep)</code></td><td class="tb_row tb_left"><code>object_sep(...)</code></td><td class="tb_row tb_left">a <code>Table</code></td><td class="tb_row tb_left"><code>show(objectSep(alphas, &quot;:&quot;, integer, &quot;,&quot;), &quot;a:1,b:2&quot;)</code></td><td class="tb_row tb_left"><code>{&quot;a&quot;: 1, &quot;b&quot;: 2}</code></td></tr>
+<tr><td class="tb_row tb_left"><code>objectOf(k, v)</code></td><td class="tb_row tb_left"><code>object(k, v)</code></td><td class="tb_row tb_left">a <code>Table</code>, no separators</td><td class="tb_row tb_left"><code>show(objectOf(alpha, digit), &quot;a1b2&quot;)</code></td><td class="tb_row tb_left"><code>{&quot;a&quot;: 1, &quot;b&quot;: 2}</code></td></tr>
+</tbody>
+</table>
+</div>
+<div id="tabella-67763100" class="tabella">
+<table class="tb_table" aria-labelledby="tabella-67763100-title">
+<thead>
+<tr class="tb_heading"><th colspan="5" id="tabella-67763100-title" class="tb_title tb_heading_last">Running</th></tr>
+<tr class="tb_col_headings tb_col_headings_last"><th class="tb_col_heading tb_left" scope="col" id="pecan">pecan</th><th class="tb_col_heading tb_left" scope="col" id="possum">Possum</th><th class="tb_col_heading tb_left" scope="col" id="does">what it does</th><th class="tb_col_heading tb_left" scope="col" id="example">example</th><th class="tb_col_heading tb_left" scope="col" id="gives">gives</th></tr>
+</thead>
+<tbody class="tb_table_body">
+<tr><td class="tb_row tb_left"><code>parse(p, text)</code></td><td class="tb_row tb_left"><code>possum</code></td><td class="tb_row tb_left">the value, or print the error and raise <code>SyntaxError</code></td><td class="tb_row tb_left"><code>show(integer, &quot;x&quot;)</code></td><td class="tb_row tb_left"><code>error: column 1: expected an integer</code></td></tr>
+<tr><td class="tb_row tb_left"><code>show(p, text)</code></td><td class="tb_row tb_left"><code>possum</code></td><td class="tb_row tb_left">the value as JSON, or the error, as text</td><td class="tb_row tb_left"><code>show(arraySep(integer, &quot;,&quot;), &quot;1,2&quot;)</code></td><td class="tb_row tb_left"><code>[1, 2]</code></td></tr>
+</tbody>
+</table>
+</div>
 <h2 id="inside">How pecan is built<a class="ch-top" href="#toc">↑ Contents</a></h2>
 <p>The whole library is <a href="https://github.com/pietroppeter/aoc-nimony/blob/main/std/pecan.nim">one file</a> of about 750 lines. A parser is an object holding
 one closure:</p>
@@ -1563,7 +1863,8 @@ it, <code>take</code> and <code>match</code>, so that a failed step can <code>re
       body)
     <span class="hljs-literal">result</span> = <span class="hljs-literal">true</span>)</code></pre>
 <p>And <code>show</code> is <code>tryParse</code> plus a family of <code>toJson</code> overloads (strings, numbers, <code>seq</code>, pecan's
-tuples, <code>Table</code>). Your own types add their own <code>toJson</code>, as the samples above do.</p>
+tuples, <code>Table</code>, and any object, through <code>fieldPairs</code>). A type that should print differently,
+like the trees above, gets its own <code>toJson</code>, which wins over the generic one.</p>
 <h2 id="nimony">What Nimony taught me on the way<a class="ch-top" href="#toc">↑ Contents</a></h2>
 <p>pecan is my first real generic library in Nimony, and most of the lessons came from the
 places where Nimony is not Nim 2.</p>
@@ -1587,8 +1888,10 @@ look like values.</li>
 <li><code>nimony c</code> was happy, but the WebAssembly backend stopped with <em>&quot;jorogumo: cannot take the
 address of <code>nil</code>&quot;</em>. The cause: when a closure inside a <strong>generic</strong> proc captures a value of a
 <strong>concrete</strong> <code>Parser[X]</code> type, the closure environment fills that field with a plain <code>nil</code>
-instead of an empty closure (a pair of pointers). <code>Parser[N]</code> with a generic <code>N</code> is fine, so
-every helper that captures a skipped separator takes it as <code>Parser[N]</code>.</li>
+instead of an empty closure (a pair of pointers). It bites only when that <code>Parser[X]</code> type
+is also used elsewhere in the program, so small tests pass and bigger programs fail. A
+<code>Parser[N]</code> with a generic <code>N</code> is fine, so every helper that captures a skipped separator takes
+it as <code>Parser[N]</code>, and <code>lazy</code> keeps its state in a <code>ref</code> object passed as a generic parameter.</li>
 <li>A closure parameter of an anonymous tuple type, <code>res: var (A, B)</code>, fails Nimony's post-sem
 validator (<em>&quot;got expr, expected type&quot;</em>). Named tuples, <code>tuple[a: A, b: B]</code>, work, which is
 why pecan's pairs have fields <code>a</code> and <code>b</code>.</li>
@@ -1639,7 +1942,9 @@ and <a href="https://forum.nim-lang.org/t/12614">Advent of Nim 2024</a> in the N
 <span class="hljs-comment">## summary: Possum is Elias Mulhall's small language for parsing text into JSON, and I used it for Advent of Code 2024. pecan brings its parsers to Nimony as `std/pecan`, so the app can parse a puzzle input with no second tool. A tour in the order of Elias's own guide, then his Advent of Code walkthrough and my 2024 parsers, ported.</span>
 <span class="hljs-comment">## tags: pecan, parsing, possum, nimony</span>
 <span class="hljs-comment">## date: 2026-12-04</span>
+<span class="hljs-keyword">import</span> std/[os, strutils]
 <span class="hljs-keyword">import</span> nimib
+<span class="hljs-keyword">import</span> tabelline, tabelline/nimib
 <span class="hljs-keyword">import</span> lib/post
 
 nbInit
@@ -1690,6 +1995,8 @@ nbToc @[
   (<span class="hljs-string">&quot;day13&quot;</span>, <span class="hljs-string">&quot;Puzzling with pecan: 2022 day 13&quot;</span>),
   (<span class="hljs-string">&quot;mine&quot;</span>, <span class="hljs-string">&quot;My 2024 parsers, ported&quot;</span>),
   (<span class="hljs-string">&quot;app&quot;</span>, <span class="hljs-string">&quot;Using pecan in the app&quot;</span>),
+  (<span class="hljs-string">&quot;idiomatic&quot;</span>, <span class="hljs-string">&quot;A more idiomatic Nim API?&quot;</span>),
+  (<span class="hljs-string">&quot;reference&quot;</span>, <span class="hljs-string">&quot;Reference: every parser, with an example&quot;</span>),
   (<span class="hljs-string">&quot;inside&quot;</span>, <span class="hljs-string">&quot;How pecan is built&quot;</span>),
   (<span class="hljs-string">&quot;nimony&quot;</span>, <span class="hljs-string">&quot;What Nimony taught me on the way&quot;</span>),
   (<span class="hljs-string">&quot;differences&quot;</span>, <span class="hljs-string">&quot;pecan and Possum: what differs&quot;</span>),
@@ -1806,18 +2113,22 @@ Possum composes parsers with infix operators. pecan has the same operations, but
 Possum's symbols are taken in Nim:
 &quot;&quot;&quot;</span>
 
-nbText: <span class="hljs-string">&quot;&quot;&quot;
-| Possum | pecan | What it does |
-|---|---|---|
-| `p1 \| p2` | `p1 \| p2` | **or**: try `p1`, else `p2` from the same place |
-| `p1 &gt; p2` | `p1 *&gt; p2` | **take right**: match both, keep `p2` |
-| `p1 &lt; p2` | `p1 &lt;* p2` | **take left**: match both, keep `p1` |
-| `p1 + p2` | `p1 + p2` | **merge**: match both, combine the values |
-| `p $ V` | `p $ v` | **return**: match `p`, give `v` |
-| `p -&gt; P` | `p.check(...)`, `parser(T):` | **destructure**: test the value, or bind it |
-| `p1 &amp; p2` | `p1 *&gt; p2`, `parser(T):` | **sequence** |
-| `c ? p1 : p2` | `cond(c, p1, p2)` | **conditional** |
-&quot;&quot;&quot;</span>
+nbTable toTableData(@[
+  (possum: <span class="hljs-string">&quot;`p1 | p2`&quot;</span>, pecan: <span class="hljs-string">&quot;`p1 | p2`&quot;</span>, does: <span class="hljs-string">&quot;**or**: try `p1`, else `p2` from the same place&quot;</span>),
+  (possum: <span class="hljs-string">&quot;`p1 &gt; p2`&quot;</span>, pecan: <span class="hljs-string">&quot;`p1 *&gt; p2`&quot;</span>, does: <span class="hljs-string">&quot;**take right**: match both, keep `p2`&quot;</span>),
+  (possum: <span class="hljs-string">&quot;`p1 &lt; p2`&quot;</span>, pecan: <span class="hljs-string">&quot;`p1 &lt;* p2`&quot;</span>, does: <span class="hljs-string">&quot;**take left**: match both, keep `p1`&quot;</span>),
+  (possum: <span class="hljs-string">&quot;`p1 + p2`&quot;</span>, pecan: <span class="hljs-string">&quot;`p1 + p2`&quot;</span>, does: <span class="hljs-string">&quot;**merge**: match both, combine the values&quot;</span>),
+  (possum: <span class="hljs-string">&quot;`p $ V`&quot;</span>, pecan: <span class="hljs-string">&quot;`p $ v`&quot;</span>, does: <span class="hljs-string">&quot;**return**: match `p`, give `v`&quot;</span>),
+  (possum: <span class="hljs-string">&quot;`p -&gt; P`&quot;</span>, pecan: <span class="hljs-string">&quot;`p.check(...)`, `parser(T):`&quot;</span>, does: <span class="hljs-string">&quot;**destructure**: test the value, or bind it&quot;</span>),
+  (possum: <span class="hljs-string">&quot;`p1 &amp; p2`&quot;</span>, pecan: <span class="hljs-string">&quot;`p1 *&gt; p2`, `parser(T):`&quot;</span>, does: <span class="hljs-string">&quot;**sequence**&quot;</span>),
+  (possum: <span class="hljs-string">&quot;`c ? p1 : p2`&quot;</span>, pecan: <span class="hljs-string">&quot;`cond(c, p1, p2)`&quot;</span>, does: <span class="hljs-string">&quot;**conditional**&quot;</span>),
+]):
+  tabHeader <span class="hljs-string">&quot;Possum's operators in pecan&quot;</span>
+  colsLabel:
+    possum: <span class="hljs-string">&quot;Possum&quot;</span>
+    pecan: <span class="hljs-string">&quot;pecan&quot;</span>
+    does: <span class="hljs-string">&quot;what it does&quot;</span>
+  fmtMarkdown [<span class="hljs-string">&quot;possum&quot;</span>, <span class="hljs-string">&quot;pecan&quot;</span>, <span class="hljs-string">&quot;does&quot;</span>]
 
 nbNote(nkNim2, <span class="hljs-string">&quot;&quot;&quot;
 Why `*&gt;`? In Nim `a &gt; b` is a template that means `b &lt; a`, so a `&gt;` for parsers would run the
@@ -1880,7 +2191,7 @@ nbText: <span class="hljs-string">&quot;&quot;&quot;
 pecan does this with a **parser block**. `parser(T):` makes a `Parser[T]` from steps:
 `take p` runs `p` and gives its value (Possum's `-&gt; Name`), `match p` runs `p` and drops it
 (Possum's `&amp;`), and the last line is the result (Possum's `$`). If a step fails the whole block
-fails and goes back to where it started. To print the result as JSON, give the type a `toJson`.
+fails and goes back to where it started. `show` prints any object as a JSON object of its fields.
 &quot;&quot;&quot;</span>
 nbNimony <span class="hljs-string">&quot;blocks&quot;</span>
 
@@ -1920,6 +2231,10 @@ nbText: <span class="hljs-string">&quot;&quot;&quot;
 The result needs a Nim type that can hold either a number or a pair: here an object with a
 `seq` of children. A recursive type has to go through a `seq` or a `ref`, and in Nimony a `ref`
 is not nil by default, so an object with a `seq` is the simpler choice.
+
+The `toJson` proc is only for `show`: by itself `show` would print every field of a `Tree`
+(`{&quot;leaf&quot;: false, &quot;value&quot;: 0, &quot;kids&quot;: [...]}`), and this one prints a leaf as its number and a
+pair as an array, as Possum does. Parsing never needs it; your own objects print by themselves.
 &quot;&quot;&quot;</span>
 
 <span class="hljs-comment"># ============================================================================================</span>
@@ -2139,6 +2454,116 @@ fails loudly instead of quietly dropping the rest of the input.
 &quot;&quot;&quot;</span>
 
 <span class="hljs-comment"># ============================================================================================</span>
+nbChapter(<span class="hljs-string">&quot;idiomatic&quot;</span>, <span class="hljs-string">&quot;A more idiomatic Nim API?&quot;</span>)
+
+nbText: <span class="hljs-string">&quot;&quot;&quot;
+pecan's first goal was to feel like Possum, so its names and operators are Possum's. But how
+would a Nim programmer who never met Possum write the same thing? Here is one input, 2024 day 14
+(a robot's position and velocity per line), in four styles, from most Possum to most Nim.
+
+**1. Possum-style.** Operators and parser blocks, as in the rest of this post. Compact, and close
+to the Possum original; `*&gt;`, `&lt;*` and `$` have to be learned, and their precedence is Nim's.
+&quot;&quot;&quot;</span>
+nbNimony <span class="hljs-string">&quot;idiom_possum&quot;</span>
+
+nbText: <span class="hljs-string">&quot;&quot;&quot;
+**2. Words instead of operators.** Nim code tends to read as method calls: `p.after(&quot;p=&quot;)`,
+`p.sepBy(nl)`, `pairOf(a, &quot;,&quot;, b)`, `p.into(f)`. Each is a one-line wrapper over pecan, defined at
+the top of the sample. It reads left to right with no precedence to remember, at the cost of
+longer lines, and the types are built with procs (`vec`, `robot`) instead of a block.
+&quot;&quot;&quot;</span>
+nbNimony <span class="hljs-string">&quot;idiom_words&quot;</span>
+
+nbText: <span class="hljs-string">&quot;&quot;&quot;
+**3. Scanning by hand.** The idiom of Nim's own `std/parseutils` and `std/strscans`: a cursor
+and calls that read something and return `bool`, chained with `and`. No closures and no
+combinators to learn, ordinary control flow (a `for` over lines, an `if` per line), and pecan's
+parsers still do the reading (`s.get(integer, v.x)`) and its error messages still work.
+pecan now has the three procs this needs: `initScan`, `lit` and `get` (plus `atEnd`).
+&quot;&quot;&quot;</span>
+nbNimony <span class="hljs-string">&quot;idiom_scan&quot;</span>
+
+nbText: <span class="hljs-string">&quot;&quot;&quot;
+**4. No parser.** For many Advent of Code inputs a parser is more than needed: `ints(line)`
+from the app's `std/aoc` takes every integer on a line, signs included.
+&quot;&quot;&quot;</span>
+nbNimony <span class="hljs-string">&quot;idiom_ints&quot;</span>
+
+nbText: <span class="hljs-string">&quot;&quot;&quot;
+What I take from this:
+
+- **The parser block is already the idiomatic part.** `take`, `match` and a Nim value at the end
+  is how Nim reads: style 3 is the same thing written out, and styles 1 and 2 use it or could.
+- **Operators are Possum's charm, and Nim's weak spot.** Precedence by first character makes
+  `*&gt;`, `&lt;*`, `|` and `$` subtle together. If pecan grows beyond a Possum port, the word forms
+  (`after`, `before`, `between`, `sepBy`, `into`) are worth adding next to the operators, not
+  instead of them.
+- **Names.** `arraySep` and `tuple2Sep` are Possum's; a Nim library would say `sepBy` and
+  `pairOf`, and give `seq` and objects rather than &quot;arrays&quot; and &quot;records&quot;.
+- **Scanning by hand scales down, combinators scale up.** For a line of numbers, style 3 or 4;
+  for nested packets (2022 day 13) or a grammar, combinators and `lazy` recursion pay off.
+&quot;&quot;&quot;</span>
+
+<span class="hljs-comment"># ============================================================================================</span>
+nbChapter(<span class="hljs-string">&quot;reference&quot;</span>, <span class="hljs-string">&quot;Reference: every parser, with an example&quot;</span>)
+
+nbText: <span class="hljs-string">&quot;&quot;&quot;
+Every parser and combinator in pecan, with its Possum name (when it has one), what it does, and
+an example: the code passed to `show`, and what the app printed. All the examples ran in one
+program, [`reference.nim`](https://github.com/pietroppeter/aoc-nimony/blob/main/blog/snippets/pecan/reference.nim).
+&quot;&quot;&quot;</span>
+
+<span class="hljs-keyword">block</span> reference:
+  <span class="hljs-keyword">let</span> dir = nb.snippetDir
+  <span class="hljs-keyword">let</span> code = readFile(dir / <span class="hljs-string">&quot;reference.nim&quot;</span>).splitLines
+  <span class="hljs-keyword">let</span> outLines = readFile(dir / <span class="hljs-string">&quot;reference.out&quot;</span>).strip(leading = <span class="hljs-literal">false</span>).splitLines
+  <span class="hljs-keyword">var</span> outs: <span class="hljs-built_in">seq</span>[<span class="hljs-built_in">string</span>] = @[]
+  <span class="hljs-keyword">var</span> i = <span class="hljs-number">0</span>
+  <span class="hljs-keyword">while</span> i &lt; outLines.len:
+    <span class="hljs-keyword">if</span> outLines[i].startsWith(<span class="hljs-string">&quot;Parse error&quot;</span>) <span class="hljs-keyword">and</span> i + <span class="hljs-number">2</span> &lt; outLines.len:
+      outs.add outLines[i].replace(<span class="hljs-string">&quot;Parse error at line 1, &quot;</span>, <span class="hljs-string">&quot;error: &quot;</span>)   <span class="hljs-comment"># the caret lines are left out</span>
+      i += <span class="hljs-number">3</span>
+    <span class="hljs-keyword">else</span>:
+      outs.add outLines[i]
+      inc i
+  <span class="hljs-keyword">type</span> <span class="hljs-type">Row</span> = <span class="hljs-keyword">tuple</span>[pecan, possum, does, example, gives: <span class="hljs-built_in">string</span>]
+  <span class="hljs-keyword">var</span> sections: <span class="hljs-built_in">seq</span>[(<span class="hljs-built_in">string</span>, <span class="hljs-built_in">seq</span>[<span class="hljs-type">Row</span>])] = @[]
+  <span class="hljs-keyword">var</span> pending: <span class="hljs-built_in">seq</span>[<span class="hljs-built_in">string</span>] = @[]
+  <span class="hljs-keyword">var</span> k = <span class="hljs-number">0</span>
+  <span class="hljs-keyword">var</span> j = <span class="hljs-number">0</span>
+  <span class="hljs-keyword">while</span> j &lt; code.len:
+    <span class="hljs-keyword">let</span> l = code[j]
+    <span class="hljs-keyword">if</span> l.startsWith(<span class="hljs-string">&quot;#|&quot;</span>):
+      pending = l[<span class="hljs-number">2</span> .. ^<span class="hljs-number">1</span>].split(<span class="hljs-string">&quot; | &quot;</span>)
+      inc j
+      <span class="hljs-comment"># the example: the next `echo show(...)`, or a `let` block ending in one</span>
+      <span class="hljs-keyword">var</span> ex: <span class="hljs-built_in">seq</span>[<span class="hljs-built_in">string</span>] = @[]
+      <span class="hljs-keyword">while</span> j &lt; code.len <span class="hljs-keyword">and</span> <span class="hljs-keyword">not</span> code[j].startsWith(<span class="hljs-string">&quot;echo &quot;</span>):
+        ex.add code[j].strip
+        inc j
+      ex.add code[j][<span class="hljs-number">5</span> .. ^<span class="hljs-number">1</span>]
+      inc j
+      <span class="hljs-keyword">let</span> sec = pending[<span class="hljs-number">0</span>].strip
+      <span class="hljs-keyword">if</span> sections.len == <span class="hljs-number">0</span> <span class="hljs-keyword">or</span> sections[^<span class="hljs-number">1</span>][<span class="hljs-number">0</span>] != sec: sections.add (sec, newSeq[<span class="hljs-type">Row</span>]())
+      <span class="hljs-keyword">let</span> gives = <span class="hljs-keyword">if</span> k &lt; outs.len: outs[k] <span class="hljs-keyword">else</span>: <span class="hljs-string">&quot;?&quot;</span>
+      inc k
+      sections[^<span class="hljs-number">1</span>][<span class="hljs-number">1</span>].add (pecan: pending[<span class="hljs-number">1</span>].strip, possum: pending[<span class="hljs-number">2</span>].strip, does: pending[<span class="hljs-number">3</span>].strip,
+        example: <span class="hljs-string">&quot;`&quot;</span> &amp; ex.join(<span class="hljs-string">&quot;; &quot;</span>) &amp; <span class="hljs-string">&quot;`&quot;</span>, gives: <span class="hljs-string">&quot;`&quot;</span> &amp; gives &amp; <span class="hljs-string">&quot;`&quot;</span>)
+    <span class="hljs-keyword">else</span>:
+      inc j
+  <span class="hljs-keyword">if</span> k != outs.len: quit <span class="hljs-string">&quot;reference: &quot;</span> &amp; $k &amp; <span class="hljs-string">&quot; examples but &quot;</span> &amp; $outs.len &amp; <span class="hljs-string">&quot; outputs&quot;</span>
+  <span class="hljs-keyword">for</span> (sec, rows) <span class="hljs-keyword">in</span> sections:
+    nbTable toTableData(rows):
+      tabHeader sec
+      colsLabel:
+        pecan: <span class="hljs-string">&quot;pecan&quot;</span>
+        possum: <span class="hljs-string">&quot;Possum&quot;</span>
+        does: <span class="hljs-string">&quot;what it does&quot;</span>
+        example: <span class="hljs-string">&quot;example&quot;</span>
+        gives: <span class="hljs-string">&quot;gives&quot;</span>
+      fmtMarkdown [<span class="hljs-string">&quot;pecan&quot;</span>, <span class="hljs-string">&quot;possum&quot;</span>, <span class="hljs-string">&quot;does&quot;</span>, <span class="hljs-string">&quot;example&quot;</span>, <span class="hljs-string">&quot;gives&quot;</span>]
+
+<span class="hljs-comment"># ============================================================================================</span>
 nbChapter(<span class="hljs-string">&quot;inside&quot;</span>, <span class="hljs-string">&quot;How pecan is built&quot;</span>)
 
 nbText: <span class="hljs-string">&quot;&quot;&quot;
@@ -2206,7 +2631,8 @@ template parser*(T, body: untyped): untyped =
 
 nbText: <span class="hljs-string">&quot;&quot;&quot;
 And `show` is `tryParse` plus a family of `toJson` overloads (strings, numbers, `seq`, pecan's
-tuples, `Table`). Your own types add their own `toJson`, as the samples above do.
+tuples, `Table`, and any object, through `fieldPairs`). A type that should print differently,
+like the trees above, gets its own `toJson`, which wins over the generic one.
 &quot;&quot;&quot;</span>
 
 <span class="hljs-comment"># ============================================================================================</span>
@@ -2237,8 +2663,10 @@ nbNote(nkCareful, <span class="hljs-string">&quot;&quot;&quot;
 1. `nimony c` was happy, but the WebAssembly backend stopped with *&quot;jorogumo: cannot take the
    address of `nil`&quot;*. The cause: when a closure inside a **generic** proc captures a value of a
    **concrete** `Parser[X]` type, the closure environment fills that field with a plain `nil`
-   instead of an empty closure (a pair of pointers). `Parser[N]` with a generic `N` is fine, so
-   every helper that captures a skipped separator takes it as `Parser[N]`.
+   instead of an empty closure (a pair of pointers). It bites only when that `Parser[X]` type
+   is also used elsewhere in the program, so small tests pass and bigger programs fail. A
+   `Parser[N]` with a generic `N` is fine, so every helper that captures a skipped separator takes
+   it as `Parser[N]`, and `lazy` keeps its state in a `ref` object passed as a generic parameter.
 2. A closure parameter of an anonymous tuple type, `res: var (A, B)`, fails Nimony's post-sem
    validator (*&quot;got expr, expected type&quot;*). Named tuples, `tuple[a: A, b: B]`, work, which is
    why pecan's pairs have fields `a` and `b`.

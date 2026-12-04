@@ -4,9 +4,6 @@ type Sum = object
   left, right: int
   op: string
 
-proc toJson(x: Sum): string =
-  "{\"left\": " & toJson(x.left) & ", \"op\": " & toJson(x.op) & ", \"right\": " & toJson(x.right) & "}"
-
 let sum = parser(Sum):
   let l = take integer
   match ws

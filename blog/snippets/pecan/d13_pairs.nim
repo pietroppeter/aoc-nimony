@@ -14,9 +14,6 @@ proc list(xs: seq[Packet]): Packet = Packet(isInt: false, value: 0, items: xs)
 type Pair = object
   left, right: Packet
 
-proc toJson(p: Pair): string =
-  "{\"left\": " & toJson(p.left) & ", \"right\": " & toJson(p.right) & "}"
-
 proc packet(): Parser[Packet] =
   let item = integer.map(num) | lazy(packet)
   ("[" *> maybeArraySep(item, ",") <* "]").map(list)

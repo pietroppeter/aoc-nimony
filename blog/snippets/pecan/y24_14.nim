@@ -3,9 +3,6 @@ import std/[syncio, pecan]
 type Robot = object
   pos, vel: tuple[a: int, b: int]
 
-proc toJson(r: Robot): string =
-  "{\"pos\": " & toJson(r.pos) & ", \"vel\": " & toJson(r.vel) & "}"
-
 let xy = tuple2Sep(integer, ",", integer)
 let robot = parser(Robot):
   let p = take("p=" *> xy)
