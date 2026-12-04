@@ -4,9 +4,6 @@ type Instr = object
   op: string
   args: seq[int]
 
-proc toJson(i: Instr): string =
-  "{\"op\": " & toJson(i.op) & ", \"args\": " & toJson(i.args) & "}"
-
 let mul = parser(Instr):
   match "mul("
   let a = take integer

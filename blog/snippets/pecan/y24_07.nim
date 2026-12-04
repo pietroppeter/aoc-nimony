@@ -4,9 +4,6 @@ type Equation = object
   test: int64
   numbers: seq[int]
 
-proc toJson(e: Equation): string =
-  "{\"test\": " & toJson(e.test) & ", \"numbers\": " & toJson(e.numbers) & "}"
-
 let equation = parser(Equation):
   let t = take integer64
   match ": "

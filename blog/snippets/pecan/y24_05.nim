@@ -4,9 +4,6 @@ type Manual = object
   rules: seq[tuple[a: int, b: int]]
   updates: seq[seq[int]]
 
-proc toJson(m: Manual): string =
-  "{\"rules\": " & toJson(m.rules) & ", \"updates\": " & toJson(m.updates) & "}"
-
 let rule = tuple2Sep(integer, "|", integer)
 let update = arraySep(integer, ",")
 let manual = parser(Manual):

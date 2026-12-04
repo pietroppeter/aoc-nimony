@@ -2,7 +2,9 @@
 ## summary: Possum is Elias Mulhall's small language for parsing text into JSON, and I used it for Advent of Code 2024. pecan brings its parsers to Nimony as `std/pecan`, so the app can parse a puzzle input with no second tool. A tour in the order of Elias's own guide, then his Advent of Code walkthrough and my 2024 parsers, ported.
 ## tags: pecan, parsing, possum, nimony
 ## date: 2026-12-04
+import std/[os, strutils]
 import nimib
+import tabelline, tabelline/nimib
 import lib/post
 
 nbInit
@@ -53,6 +55,8 @@ nbToc @[
   ("day13", "Puzzling with pecan: 2022 day 13"),
   ("mine", "My 2024 parsers, ported"),
   ("app", "Using pecan in the app"),
+  ("idiomatic", "A more idiomatic Nim API?"),
+  ("reference", "Reference: every parser, with an example"),
   ("inside", "How pecan is built"),
   ("nimony", "What Nimony taught me on the way"),
   ("differences", "pecan and Possum: what differs"),
@@ -169,18 +173,22 @@ Possum composes parsers with infix operators. pecan has the same operations, but
 Possum's symbols are taken in Nim:
 """
 
-nbText: """
-| Possum | pecan | What it does |
-|---|---|---|
-| `p1 \| p2` | `p1 \| p2` | **or**: try `p1`, else `p2` from the same place |
-| `p1 > p2` | `p1 *> p2` | **take right**: match both, keep `p2` |
-| `p1 < p2` | `p1 <* p2` | **take left**: match both, keep `p1` |
-| `p1 + p2` | `p1 + p2` | **merge**: match both, combine the values |
-| `p $ V` | `p $ v` | **return**: match `p`, give `v` |
-| `p -> P` | `p.check(...)`, `parser(T):` | **destructure**: test the value, or bind it |
-| `p1 & p2` | `p1 *> p2`, `parser(T):` | **sequence** |
-| `c ? p1 : p2` | `cond(c, p1, p2)` | **conditional** |
-"""
+nbTable toTableData(@[
+  (possum: "`p1 | p2`", pecan: "`p1 | p2`", does: "**or**: try `p1`, else `p2` from the same place"),
+  (possum: "`p1 > p2`", pecan: "`p1 *> p2`", does: "**take right**: match both, keep `p2`"),
+  (possum: "`p1 < p2`", pecan: "`p1 <* p2`", does: "**take left**: match both, keep `p1`"),
+  (possum: "`p1 + p2`", pecan: "`p1 + p2`", does: "**merge**: match both, combine the values"),
+  (possum: "`p $ V`", pecan: "`p $ v`", does: "**return**: match `p`, give `v`"),
+  (possum: "`p -> P`", pecan: "`p.check(...)`, `parser(T):`", does: "**destructure**: test the value, or bind it"),
+  (possum: "`p1 & p2`", pecan: "`p1 *> p2`, `parser(T):`", does: "**sequence**"),
+  (possum: "`c ? p1 : p2`", pecan: "`cond(c, p1, p2)`", does: "**conditional**"),
+]):
+  tabHeader "Possum's operators in pecan"
+  colsLabel:
+    possum: "Possum"
+    pecan: "pecan"
+    does: "what it does"
+  fmtMarkdown ["possum", "pecan", "does"]
 
 nbNote(nkNim2, """
 Why `*>`? In Nim `a > b` is a template that means `b < a`, so a `>` for parsers would run the
@@ -243,7 +251,7 @@ nbText: """
 pecan does this with a **parser block**. `parser(T):` makes a `Parser[T]` from steps:
 `take p` runs `p` and gives its value (Possum's `-> Name`), `match p` runs `p` and drops it
 (Possum's `&`), and the last line is the result (Possum's `$`). If a step fails the whole block
-fails and goes back to where it started. To print the result as JSON, give the type a `toJson`.
+fails and goes back to where it started. `show` prints any object as a JSON object of its fields.
 """
 nbNimony "blocks"
 
@@ -283,6 +291,10 @@ nbText: """
 The result needs a Nim type that can hold either a number or a pair: here an object with a
 `seq` of children. A recursive type has to go through a `seq` or a `ref`, and in Nimony a `ref`
 is not nil by default, so an object with a `seq` is the simpler choice.
+
+The `toJson` proc is only for `show`: by itself `show` would print every field of a `Tree`
+(`{"leaf": false, "value": 0, "kids": [...]}`), and this one prints a leaf as its number and a
+pair as an array, as Possum does. Parsing never needs it; your own objects print by themselves.
 """
 
 # ============================================================================================
@@ -502,6 +514,116 @@ fails loudly instead of quietly dropping the rest of the input.
 """
 
 # ============================================================================================
+nbChapter("idiomatic", "A more idiomatic Nim API?")
+
+nbText: """
+pecan's first goal was to feel like Possum, so its names and operators are Possum's. But how
+would a Nim programmer who never met Possum write the same thing? Here is one input, 2024 day 14
+(a robot's position and velocity per line), in four styles, from most Possum to most Nim.
+
+**1. Possum-style.** Operators and parser blocks, as in the rest of this post. Compact, and close
+to the Possum original; `*>`, `<*` and `$` have to be learned, and their precedence is Nim's.
+"""
+nbNimony "idiom_possum"
+
+nbText: """
+**2. Words instead of operators.** Nim code tends to read as method calls: `p.after("p=")`,
+`p.sepBy(nl)`, `pairOf(a, ",", b)`, `p.into(f)`. Each is a one-line wrapper over pecan, defined at
+the top of the sample. It reads left to right with no precedence to remember, at the cost of
+longer lines, and the types are built with procs (`vec`, `robot`) instead of a block.
+"""
+nbNimony "idiom_words"
+
+nbText: """
+**3. Scanning by hand.** The idiom of Nim's own `std/parseutils` and `std/strscans`: a cursor
+and calls that read something and return `bool`, chained with `and`. No closures and no
+combinators to learn, ordinary control flow (a `for` over lines, an `if` per line), and pecan's
+parsers still do the reading (`s.get(integer, v.x)`) and its error messages still work.
+pecan now has the three procs this needs: `initScan`, `lit` and `get` (plus `atEnd`).
+"""
+nbNimony "idiom_scan"
+
+nbText: """
+**4. No parser.** For many Advent of Code inputs a parser is more than needed: `ints(line)`
+from the app's `std/aoc` takes every integer on a line, signs included.
+"""
+nbNimony "idiom_ints"
+
+nbText: """
+What I take from this:
+
+- **The parser block is already the idiomatic part.** `take`, `match` and a Nim value at the end
+  is how Nim reads: style 3 is the same thing written out, and styles 1 and 2 use it or could.
+- **Operators are Possum's charm, and Nim's weak spot.** Precedence by first character makes
+  `*>`, `<*`, `|` and `$` subtle together. If pecan grows beyond a Possum port, the word forms
+  (`after`, `before`, `between`, `sepBy`, `into`) are worth adding next to the operators, not
+  instead of them.
+- **Names.** `arraySep` and `tuple2Sep` are Possum's; a Nim library would say `sepBy` and
+  `pairOf`, and give `seq` and objects rather than "arrays" and "records".
+- **Scanning by hand scales down, combinators scale up.** For a line of numbers, style 3 or 4;
+  for nested packets (2022 day 13) or a grammar, combinators and `lazy` recursion pay off.
+"""
+
+# ============================================================================================
+nbChapter("reference", "Reference: every parser, with an example")
+
+nbText: """
+Every parser and combinator in pecan, with its Possum name (when it has one), what it does, and
+an example: the code passed to `show`, and what the app printed. All the examples ran in one
+program, [`reference.nim`](https://github.com/pietroppeter/aoc-nimony/blob/main/blog/snippets/pecan/reference.nim).
+"""
+
+block reference:
+  let dir = nb.snippetDir
+  let code = readFile(dir / "reference.nim").splitLines
+  let outLines = readFile(dir / "reference.out").strip(leading = false).splitLines
+  var outs: seq[string] = @[]
+  var i = 0
+  while i < outLines.len:
+    if outLines[i].startsWith("Parse error") and i + 2 < outLines.len:
+      outs.add outLines[i].replace("Parse error at line 1, ", "error: ")   # the caret lines are left out
+      i += 3
+    else:
+      outs.add outLines[i]
+      inc i
+  type Row = tuple[pecan, possum, does, example, gives: string]
+  var sections: seq[(string, seq[Row])] = @[]
+  var pending: seq[string] = @[]
+  var k = 0
+  var j = 0
+  while j < code.len:
+    let l = code[j]
+    if l.startsWith("#|"):
+      pending = l[2 .. ^1].split(" | ")
+      inc j
+      # the example: the next `echo show(...)`, or a `let` block ending in one
+      var ex: seq[string] = @[]
+      while j < code.len and not code[j].startsWith("echo "):
+        ex.add code[j].strip
+        inc j
+      ex.add code[j][5 .. ^1]
+      inc j
+      let sec = pending[0].strip
+      if sections.len == 0 or sections[^1][0] != sec: sections.add (sec, newSeq[Row]())
+      let gives = if k < outs.len: outs[k] else: "?"
+      inc k
+      sections[^1][1].add (pecan: pending[1].strip, possum: pending[2].strip, does: pending[3].strip,
+        example: "`" & ex.join("; ") & "`", gives: "`" & gives & "`")
+    else:
+      inc j
+  if k != outs.len: quit "reference: " & $k & " examples but " & $outs.len & " outputs"
+  for (sec, rows) in sections:
+    nbTable toTableData(rows):
+      tabHeader sec
+      colsLabel:
+        pecan: "pecan"
+        possum: "Possum"
+        does: "what it does"
+        example: "example"
+        gives: "gives"
+      fmtMarkdown ["pecan", "possum", "does", "example", "gives"]
+
+# ============================================================================================
 nbChapter("inside", "How pecan is built")
 
 nbText: """
@@ -569,7 +691,8 @@ template parser*(T, body: untyped): untyped =
 
 nbText: """
 And `show` is `tryParse` plus a family of `toJson` overloads (strings, numbers, `seq`, pecan's
-tuples, `Table`). Your own types add their own `toJson`, as the samples above do.
+tuples, `Table`, and any object, through `fieldPairs`). A type that should print differently,
+like the trees above, gets its own `toJson`, which wins over the generic one.
 """
 
 # ============================================================================================
@@ -600,8 +723,10 @@ nbNote(nkCareful, """
 1. `nimony c` was happy, but the WebAssembly backend stopped with *"jorogumo: cannot take the
    address of `nil`"*. The cause: when a closure inside a **generic** proc captures a value of a
    **concrete** `Parser[X]` type, the closure environment fills that field with a plain `nil`
-   instead of an empty closure (a pair of pointers). `Parser[N]` with a generic `N` is fine, so
-   every helper that captures a skipped separator takes it as `Parser[N]`.
+   instead of an empty closure (a pair of pointers). It bites only when that `Parser[X]` type
+   is also used elsewhere in the program, so small tests pass and bigger programs fail. A
+   `Parser[N]` with a generic `N` is fine, so every helper that captures a skipped separator takes
+   it as `Parser[N]`, and `lazy` keeps its state in a `ref` object passed as a generic parameter.
 2. A closure parameter of an anonymous tuple type, `res: var (A, B)`, fails Nimony's post-sem
    validator (*"got expr, expected type"*). Named tuples, `tuple[a: A, b: B]`, work, which is
    why pecan's pairs have fields `a` and `b`.

@@ -519,15 +519,22 @@ proc oneOrBoth*[T](a, b: Parser[T]): Parser[T] {.untyped.} =
   ## `a + b`, or else `a`, or else `b`.
   (a + b) | a | b
 
+type LazyCell*[T] = ref object  ## the state of a `lazy` parser
+  built*: bool
+  p*: Parser[T]
+
+proc lazyIn[T, C](make: proc (): Parser[T] {.closure.}; cell: C): Parser[T] {.untyped.} =
+  result = Parser[T](run: proc (s: var Scan; res: var T): bool {.closure.} =
+    if not cell.built:
+      cell.p = make()
+      cell.built = true
+    result = cell.p.run(s, res))
+
 proc lazy*[T](make: proc (): Parser[T] {.closure.}): Parser[T] {.untyped.} =
   ## A parser built the first time it runs: lets a parser use itself (recursion).
-  var built = false
-  var cache = Parser[T](run: proc (s: var Scan; res: var T): bool {.closure.} = false)
-  result = Parser[T](run: proc (s: var Scan; res: var T): bool {.closure.} =
-    if not built:
-      cache = make()
-      built = true
-    result = cache.run(s, res))
+  ## (The cell is passed as a generic parameter: see "What Nimony taught me" in the devlog.)
+  lazyIn(make, LazyCell[T](built: false,
+    p: Parser[T](run: proc (s: var Scan; res: var T): bool {.closure.} = false)))
 
 # ---- arrays (seq), tuples and tables -----------------------------------------------------
 
@@ -695,6 +702,26 @@ template parser*(T, body: untyped): untyped =
       body)
     result = true)
 
+# ---- scanning by hand: the same Scan, no closures ------------------------------------------
+
+proc initScan*(text: string): Scan =
+  ## A scan at the start of `text`, for parsing step by step with `lit` and `get`.
+  Scan(text: text, pos: 0, far: 0, want: "")
+
+proc lit*(s: var Scan; text: string): bool =
+  ## Reads `text` if it comes next.
+  if s.text.continuesWith(text, s.pos):
+    s.pos += text.len
+    return true
+  result = s.expected("\"" & text & "\"")
+
+proc get*[T](s: var Scan; p: Parser[T]; x: var T): bool {.untyped.} =
+  ## Runs `p` here and writes its value into `x`.
+  p.run(s, x)
+
+proc atEnd*(s: Scan): bool = s.pos >= s.text.len
+  ## True when everything has been read.
+
 # ---- running a parser ---------------------------------------------------------------------
 
 proc input*[T](p: Parser[T]): Parser[T] {.untyped.} =
@@ -753,6 +780,17 @@ proc toJson*[A, B](t: tuple[a: A, b: B]): string {.untyped.} =
 
 proc toJson*[A, B, C](t: tuple[a: A, b: B, c: C]): string {.untyped.} =
   "[" & toJson(t.a) & ", " & toJson(t.b) & ", " & toJson(t.c) & "]"
+
+proc toJson*[T: object](x: T): string {.untyped.} =
+  ## Any object, as a JSON object of its fields. Define your own `toJson` for a
+  ## type to print it differently (a tree as nested arrays, say).
+  result = "{"
+  var first = true
+  for k, v in fieldPairs(x):
+    if not first: result.add ", "
+    first = false
+    result.add toJson(k) & ": " & toJson(v)
+  result.add "}"
 
 proc toJson*[K, V](t: Table[K, V]): string {.untyped.} =
   result = "{"

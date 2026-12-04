@@ -1,0 +1,74 @@
+"ab"
+"c"
+"#"
+"#..#"
+"x"
+"x"
+"abc"
+"abc"
+"AB"
+"0042"
+"a1b2"
+"a_b-c"
+"x=1;"
+"first"
+"abc"
+"  \t"
+"\n"
+"\n\n\n"
+" \n "
+7
+-12
+9876543210
+7
+12
+"off"
+5
+50
+"a7"
+1
+6
+144
+Parse error at line 1, column 1: expected a positive number
+  0
+  ^
+["a", "b"]
+0
+"hi"
+-1
+42
+0
+null
+"abca"
+"ab"
+6
+0
+6
+"ab"
+42
+Parse error at line 1, column 3: expected an integer
+  ab
+    ^
+[1, 2, 3]
+7
+"42"
+5
+null
+12
+12
+[1, 2, 3]
+[1, 2, 3]
+["a", "b"]
+[]
+[2, 3, 4]
+["x", 5]
+[2, 3, 4]
+[[1, 2], [3, 4]]
+[[1, 2], [3, 0]]
+[[1, 3], [2, 4]]
+{"a": 1, "b": 2}
+{"a": 1, "b": 2}
+Parse error at line 1, column 1: expected an integer
+  x
+  ^
+[1, 2]

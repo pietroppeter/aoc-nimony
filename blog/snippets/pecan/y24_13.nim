@@ -6,10 +6,6 @@ type
   Machine = object
     buttA, buttB, prize: Vec
 
-proc toJson(v: Vec): string = "{\"x\": " & toJson(v.x) & ", \"y\": " & toJson(v.y) & "}"
-proc toJson(m: Machine): string =
-  "{\"buttA\": " & toJson(m.buttA) & ", \"buttB\": " & toJson(m.buttB) & ", \"prize\": " & toJson(m.prize) & "}"
-
 let button = parser(Vec):
   match ": X+"
   let dx = take integer
