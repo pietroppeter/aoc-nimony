@@ -226,14 +226,26 @@ const starter = """import std/[syncio, strutils, sequtils, tables, sets, aoc]
 # when you tap Test, your puzzle input when you tap Input.
 # `int` is 32 bits on this target: use int64 for big answers.
 
-proc solve() {.raises.} =
-  let ls = lines()
-  var p1, p2 = 0'i64
+type
+  PuzzleInput = seq[int]   # what `parse` makes of the input: change it for the day
+  PuzzleOutput = int       # the answers: int64 when they get big, string if needed
+
+proc parse(ls: seq[string]): PuzzleInput =
+  result = @[]
   for line in ls:
-    let xs = ints(line)
-    p1 += int64(xs.len)
-  answer 1, p1
-  answer 2, p2
+    for x in ints(line): result.add x
+
+func solve1(p: PuzzleInput): PuzzleOutput =
+  result = 0
+  for x in p: result += x
+
+func solve2(p: PuzzleInput): PuzzleOutput =
+  result = 0
+
+proc solve() {.raises.} =
+  let p = parse(lines())
+  answer 1, p.solve1
+  answer 2, p.solve2
 
 run solve
 """
@@ -1095,7 +1107,7 @@ proc startRun(mode: Mode) =
 # replaces (data-del), and where the caret goes after it (data-back: chars back from the end).
 
 const identChars = {'a'..'z', 'A'..'Z', '0'..'9', '_'}
-const stmtStarters = ["let", "var", "for", "if", "while", "result", "echo", "return", "elif", "else", "proc", "case", "of"]
+const stmtStarters = ["let", "var", "for", "if", "while", "result", "echo", "return", "elif", "else", "proc", "func", "case", "of"]
 const afterDot = ["len", "add", "split", "splitLines", "strip", "parseInt", "contains", "find",
   "high", "low", "startsWith", "endsWith", "replace", "inc", "dec", "toLowerAscii", "items", "pairs"]
 
@@ -1229,7 +1241,7 @@ proc suggest(pos: int) =
     elif (bt.startsWith("if ") or bt.startsWith("elif ") or bt.startsWith("while ")) and not bt.endsWith(":"):
       for k in ["and", "or", "not", "==", "!=", "<", ">", "in"]: push(items, seen, k, tokButton(k, k & " ", 0, 0, "kw"))
       push(items, seen, ":", tokButton(":", ":", 0, 0, "kw"))
-    elif bt.startsWith("proc ") and bt.endsWith(")"):
+    elif (bt.startsWith("proc ") or bt.startsWith("func ")) and bt.endsWith(")"):
       push(items, seen, ": int =", tokButton(": int =", ": int =", 0, 0, "kw"))
       push(items, seen, " =", tokButton("=", " =", 0, 0, "kw"))
       push(items, seen, " {.raises.} =", tokButton("{.raises.} =", " {.raises.} =", 0, 0, "kw"))
