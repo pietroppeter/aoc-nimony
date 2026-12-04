@@ -18,6 +18,7 @@ License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claud
 | `app/worker.js`, `app/pack.js` | compile and run workers, asset unpacking |
 | `app/assets/` | built assets: the four tools as `*.wasm.gz`, precompiled std (`cache.pack.gz`), std sources and docs (`src.pack.gz`), `stdindex.json` |
 | `std/aoc.nim` | `import std/aoc`: `lines()`, `blocks()`, `grid()`, `ints()`, `ints64()`, `answer()`, `run()` |
+| `std/pecan.nim` | `import std/pecan`: parser combinators after [Possum](https://github.com/mulias/possum_parser_language) (`arraySep`, `find`, `*>`, `parser(T):` blocks, `show`); see the [devlog post](https://pietroppeter.github.io/aoc-nimony/blog/2026-12-04-pecan.html) |
 | `patches/` | `nimony.diff` (against nim-lang/nimony 51aa83ad) and `nativenif.diff` (against nim-lang/nativenif 35c56a55) |
 | `tools/` | all Nimony or shell: `build.nim` (page), `wb.sh` (tool to wasm), `assets.sh` (std cache and packs, with `pack.nim` and `stdindex.nim`), `prelude.nim` (the std modules to precompile) |
 | `dist/ui/<name>/` | the editor's UI branches (`lines`: a select mode for lines and blocks; `strip`: a token bar computed by `suggest` in `app.nim`; `both`), the same page with `data-ui` and `data-root="../../"`; the Editor picker under the code switches them in place too |
@@ -25,7 +26,7 @@ License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claud
 | `examples/` | solutions used as tests |
 | `blog/` | the devlog: dated nimib posts built into `dist/blog/` ([blog/README.md](blog/README.md)), live at https://pietroppeter.github.io/aoc-nimony/blog/ |
 | `tools/puzzleurl.nim` | `puzzleurl FILE`: a link that opens the app with a day's puzzle text and examples (`#p=`, the paste format deflated and base64url-encoded); see the file's header for the format |
-| `tools/snippets.mjs` | runs the devlog's Nimony samples with the app itself (headless Chromium) and saves their output |
+| `tools/snippets.mjs` | runs the devlog's Nimony samples with the app itself (headless Chromium) and saves their output (`.out`) and a share link to open each in the app (`.url`); `x.input` becomes the sample's `input.txt` |
 
 ## Build
 

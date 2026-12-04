@@ -1,0 +1,1 @@
+[{"op": "mul", "args": [3, 4]}, {"op": "dont", "args": []}, {"op": "do", "args": []}, {"op": "mul", "args": [10, 10]}]

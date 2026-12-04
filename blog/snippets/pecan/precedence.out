@@ -1,0 +1,8 @@
+compile error
+main.nim(4, 1) Trace: instantiation from here
+main.nim(4, 15) Error: Type mismatch at [position]
+"a" | "b" $ 7
+[1] expected: Parser[T] but got: string (declared in /nimony/lib/std/pecan.nim(271, 1))
+[1] expected: Parser[string] but got: string (declared in /nimony/lib/std/pecan.nim(276, 1))
+[2] expected: string but got: int32 (declared in /nimony/lib/std/pecan.nim(271, 1))
+[2] expected: Parser[string] but got: Parser[int32] (declared in /nimony/lib/std/pecan.nim(276, 1))
