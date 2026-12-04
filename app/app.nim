@@ -227,12 +227,13 @@ const starter = """import std/[syncio, strutils, sequtils, tables, sets, aoc]
 # `int` is 32 bits on this target: use int64 for big answers.
 
 type
+  ParseInput = seq[string] # what `parse` reads: see the options in `solve`
   PuzzleInput = seq[int]   # what `parse` makes of the input: change it for the day
   PuzzleOutput = int       # the answers: int64 when they get big, string if needed
 
-proc parse(ls: seq[string]): PuzzleInput =
+proc parse(data: ParseInput): PuzzleInput =
   result = @[]
-  for line in ls:
+  for line in data:
     for x in ints(line): result.add x
 
 func solve1(p: PuzzleInput): PuzzleOutput =
@@ -243,7 +244,11 @@ func solve2(p: PuzzleInput): PuzzleOutput =
   result = 0
 
 proc solve() {.raises.} =
-  let p = parse(lines())
+  # parse lines()   one string per line          (ParseInput = seq[string])
+  # parse grid()    rows of a grid, g[y][x]      (ParseInput = seq[string])
+  # parse blocks()  paragraphs, split on blanks  (ParseInput = seq[string])
+  # parse input()   the whole text               (ParseInput = string)
+  let p = parse lines()
   answer 1, p.solve1
   answer 2, p.solve2
 
