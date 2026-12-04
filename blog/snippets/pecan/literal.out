@@ -1,0 +1,6 @@
+"Hello World!"
+"match this: "
+""
+Parse error at line 1, column 1: expected "my parser"
+  not my parser
+  ^
