@@ -486,7 +486,7 @@ jorogumo w --host-imports …        # relink: syscalls become wasm imports</cod
   <button data-ins=":">:</button><button data-ins="=">=</button><button data-ins=".">.</button><button data-ins=",">,</button><button data-ins="#">#</button>
   <button data-ins="+">+</button><button data-ins="-">-</button><button data-ins="*">*</button><button data-ins="/">/</button><button data-ins="<">&lt;</button><button data-ins=">">&gt;</button>
   <button data-ins="&amp;">&amp;</button><button data-ins="|">|</button><button data-ins="$">$</button><button data-ins="@">@</button><button data-ins="_">_</button><button data-ins="..&lt;">..&lt;</button>
-  <button data-key="undo" class="wide" aria-label="Undo">↶</button><button data-key="done" class="wide">Done</button>
+  <button data-key="undo" class="wide" aria-label="Undo" disabled>↶</button><button data-key="redo" class="wide" aria-label="Redo" disabled>↷</button><button data-key="done" class="wide">Done</button>
   </div>
 </nav>
 <nav class="selkeys" id="selkeys" hidden aria-label="Selected lines">
@@ -496,7 +496,7 @@ jorogumo w --host-imports …        # relink: syscalls become wasm imports</cod
   <button data-sel="block" aria-label="Grow to the enclosing block">▣ block</button>
   <button data-sel="dup">Dup</button><button data-sel="cut">Cut</button><button data-sel="copy">Copy</button><button data-sel="paste">Paste ↓</button>
   <button data-sel="comment">#</button><button data-sel="del" aria-label="Delete lines">⌫</button>
-  <button data-sel="undo" aria-label="Undo">↶</button>
+  <button data-sel="undo" aria-label="Undo" disabled>↶</button><button data-sel="redo" aria-label="Redo" disabled>↷</button>
   <button data-sel="edit" class="go">✎ Type</button><button data-sel="exit">Done</button>
 </nav>
 
@@ -517,13 +517,59 @@ const ROOT = document.documentElement.dataset.root || "";
 const ed = $("editor"), hl = $("hl"), gut = $("gut");
 const std = { files: new Map(), ready: new Set() };
 let compiler = null, runner = null, runId = 0, compileTimer = null;
+// ---- one undo/redo history for the code, whatever made the change -----------------------------
+// Typing, the keys bar, select-mode edits, Format and "New from template" all record here, so
+// Undo always goes back one step from what is on screen, and Redo goes forward again.
+// Loading another day (or a shared view) starts a new history.
+const hist = {
+  past: [], future: [], lastType: 0, kind: "", act: "",
+  snap() { const e = $("editor"); return { v: e.value, s: e.selectionStart, e: e.selectionEnd, a: selA, b: selB, sel: selOn }; },
+  push(stack, x) { if (stack.length && stack[stack.length - 1].v === x.v) return; stack.push(x); if (stack.length > 200) stack.shift(); },
+  record(kind) { // call before a change
+    const x = this.snap(); this.push(this.past, x); this.future = []; this.kind = kind; this.lastType = 0; this.buttons();
+  },
+  typing() { // call before a typed change: one step per burst of typing
+    const now = Date.now();
+    if (this.kind !== "type" || now - this.lastType > 1000) { this.push(this.past, this.snap()); this.future = []; }
+    this.kind = "type"; this.lastType = now; this.buttons();
+  },
+  reset() { this.past = []; this.future = []; this.kind = ""; this.buttons(); },
+  step(from, to) {
+    const e = $("editor"); if (!from.length || e.readOnly && !selOn) return;
+    let x = from.pop(); const cur = this.snap();
+    while (x && x.v === cur.v && from.length) x = from.pop(); // nothing to see: take the next one
+    if (!x || x.v === cur.v) { this.buttons(); return; }
+    to.push(cur); e.value = x.v; this.kind = "step";
+    syncEditor(); queueSave();
+    if (selOn) {
+      const line = (p) => e.value.slice(0, p).split("\n").length - 1;
+      const a = x.sel ? x.a : line(x.s), b = x.sel ? x.b : line(x.e);
+      anchor = a; setSel(a, b);
+    }
+    else { const n = e.value.length; e.setSelectionRange(Math.min(x.s, n), Math.min(x.e, n)); }
+    if (typeof preFormat !== "undefined" && preFormat !== null) { preFormat = null; fmtButton("Format"); }
+    this.buttons();
+  },
+  undo() { this.step(this.past, this.future); },
+  redo() { this.step(this.future, this.past); },
+  buttons() {
+    for (const b of document.querySelectorAll('[data-key="undo"],[data-sel="undo"]')) b.disabled = !this.past.length;
+    for (const b of document.querySelectorAll('[data-key="redo"],[data-sel="redo"]')) b.disabled = !this.future.length;
+  },
+  loaded() { // the Nimony side set the code: a new history, unless it was "New from template"
+    if (this.act.startsWith("template")) this.record("template"); else this.reset();
+  },
+};
 const H = window.H = {
   arg: "",
   get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   html(id, h) { const e = $(id); if (e) e.innerHTML = h; },
   text(id, s) { const e = $(id); if (e) e.textContent = s; },
-  value(id, s) { const e = $(id); if (e) e.value = s; if (id === "editor") syncEditor(); },
+  value(id, s) {
+    const e = $(id); if (!e) return;
+    if (id === "editor") { if (e.value !== s) hist.loaded(); e.value = s; syncEditor(); } else e.value = s;
+  },
   getValue(id) { const e = $(id); return e ? e.value : ""; },
   tab(name) {
     for (const s of document.querySelectorAll("section.panel")) s.hidden = s.id !== "tab-" + name;
@@ -753,7 +799,7 @@ function openHash() {
   unpackShare(m[1]).then((t) => act("view " + t), () => act("badlink It may have been cut when copied."));
 }
 window.addEventListener("hashchange", openHash);
-function act(s) { H.arg = s; try { window.NIF && NIF.act(); } catch (e) { console.error(e); } }
+function act(s) { H.arg = s; hist.act = s; try { window.NIF && NIF.act(); } catch (e) { console.error(e); } finally { hist.act = ""; } }
 function setRunning(on) { $("runs").hidden = on; $("stop").hidden = !on; }
 function startCompiler() {
   compiler = new Worker(ROOT + "worker.js", { type: "module" });
@@ -792,7 +838,13 @@ let saveTimer = null;
 function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => act("save"), 400); }
 ed.addEventListener("input", () => { syncEditor(); queueSave(); });
 ed.addEventListener("scroll", syncScroll);
-function insert(text) { ed.focus(); if (!document.execCommand("insertText", false, text)) ed.setRangeText(text, ed.selectionStart, ed.selectionEnd, "end"); syncEditor(); queueSave(); }
+// typing records in the history; the system's own undo (Ctrl+Z, shake to undo) uses it too
+ed.addEventListener("beforeinput", (ev) => {
+  if (ev.inputType === "historyUndo") { ev.preventDefault(); hist.undo(); }
+  else if (ev.inputType === "historyRedo") { ev.preventDefault(); hist.redo(); }
+  else if (!ed.readOnly) hist.typing();
+});
+function insert(text) { ed.focus(); hist.typing(); if (!document.execCommand("insertText", false, text)) ed.setRangeText(text, ed.selectionStart, ed.selectionEnd, "end"); syncEditor(); queueSave(); }
 function lineStart(pos) { return ed.value.lastIndexOf("\n", pos - 1) + 1; }
 function shiftLines(dir) {
   const s = ed.selectionStart, e = ed.selectionEnd, a = lineStart(s);
@@ -802,6 +854,8 @@ function shiftLines(dir) {
   if (s === e) { const p = Math.max(a, s + (dir > 0 ? 2 : -(lines[0].length - lines[0].replace(/^ {1,2}/, "").length))); ed.setSelectionRange(p, p); }
 }
 ed.addEventListener("keydown", (ev) => {
+  const z = ev.key === "z" || ev.key === "Z";
+  if ((ev.metaKey || ev.ctrlKey) && (z || ev.key === "y")) { ev.preventDefault(); if (ev.key === "y" || ev.shiftKey) hist.redo(); else hist.undo(); return; }
   if (ev.key === "Tab") { ev.preventDefault(); if (ev.shiftKey) shiftLines(-1); else if (ed.selectionStart !== ed.selectionEnd) shiftLines(1); else insert("  "); }
   else if (ev.key === "Enter" && !ev.isComposing) {
     if ((ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); act("test"); return; }
@@ -826,7 +880,8 @@ keys.addEventListener("click", (ev) => {
   else if (b.dataset.key === "outdent") shiftLines(-1);
   else if (b.dataset.key === "left") { const p = Math.max(0, ed.selectionStart - 1); ed.setSelectionRange(p, p); }
   else if (b.dataset.key === "right") { const p = Math.min(ed.value.length, ed.selectionEnd + 1); ed.setSelectionRange(p, p); }
-  else if (b.dataset.key === "undo") { ed.focus(); document.execCommand("undo"); syncEditor(); }
+  else if (b.dataset.key === "undo") hist.undo();
+  else if (b.dataset.key === "redo") hist.redo();
   else if (b.dataset.key === "done") ed.blur();
 });
 
@@ -871,7 +926,6 @@ function takeToken(b) {
 // extends to it, a drag on the line numbers selects a range, a rail beside a block takes the
 // block (again: its parent). The bar moves, indents, copies, pastes and comments the lines.
 let selOn = false, selA = 0, selB = 0, anchor = 0, clip = null, fresh = true;
-const undoStack = [];
 const selLayer = $("sel-layer"), selIn = $("sel-in"), selkeys = $("selkeys"), edBox = document.querySelector(".ed");
 function metrics() {
   const cs = getComputedStyle(ed);
@@ -971,10 +1025,11 @@ gutBox.addEventListener("pointerdown", (ev) => { if (!selOn) return; gutDrag = t
 gutBox.addEventListener("pointermove", (ev) => { if (gutDrag) setSel(anchor, lineAt(ev.clientY)); });
 gutBox.addEventListener("pointerup", () => { gutDrag = false; });
 gutBox.addEventListener("pointercancel", () => { gutDrag = false; });
-// the edits: whole lines, with an undo stack of their own
+// the edits: whole lines, recorded in the one history
 function edit(L, a, b) {
-  undoStack.push({ v: ed.value, a: selA, b: selB }); if (undoStack.length > 100) undoStack.shift();
-  H.value("editor", L.join("\n")); queueSave(); anchor = a; fresh = true; setSel(a, b);
+  hist.record("lines");
+  ed.value = L.join("\n"); syncEditor();
+  queueSave(); anchor = a; fresh = true; setSel(a, b);
 }
 function reindent(block, to) {
   const base = Math.min(...block.filter((l) => !blank(l)).map(ind), 1e9);
@@ -1014,7 +1069,8 @@ selkeys.addEventListener("click", (ev) => {
       L.splice(a, cut.length, ...cut.map((l) => blank(l) ? l : on ? l.replace(/^( *)# ?/, "$1") : l.slice(0, at) + "# " + l.slice(at)));
       edit(L, a, z); break;
     }
-    case "undo": { const u = undoStack.pop(); if (u) { H.value("editor", u.v); queueSave(); anchor = u.a; setSel(u.a, u.b); } break; }
+    case "undo": hist.undo(); break;
+    case "redo": hist.redo(); break;
     case "edit": exitSelect(true); break;
     case "exit": exitSelect(false); break;
   }
@@ -1066,8 +1122,8 @@ function fmtButton(text) { for (const b of document.querySelectorAll("[data-form
 function fmtMsg(text) { const m = $("fmt-msg"); m.textContent = text; m.hidden = !text; if (text) m.scrollIntoView({ block: "center", behavior: "smooth" }); }
 function setCode(code) {
   const top = ed.scrollTop;
-  if (typeof undoStack !== "undefined") { undoStack.push({ v: ed.value, a: 0, b: 0 }); if (undoStack.length > 100) undoStack.shift(); }
-  H.value("editor", code); ed.scrollTop = top; syncScroll(); queueSave();
+  hist.record("format");
+  ed.value = code; syncEditor(); ed.scrollTop = top; syncScroll(); queueSave();
 }
 async function formatCode() {
   if (ed.readOnly) return;
