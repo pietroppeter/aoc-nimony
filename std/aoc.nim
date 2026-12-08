@@ -24,6 +24,20 @@ proc grid*(): seq[string] {.raises.} =
   ## The input as a grid of rows: `g[y][x]`.
   result = lines()
 
+proc isTest*(): bool =
+  ## True when the program runs on an example (the Test button), false on your
+  ## puzzle input (the Input button): for code that must differ, such as a
+  ## puzzle whose example uses other constants than the real input.
+  ## The app writes the button as `mode.txt` next to `input.txt`.
+  try:
+    result = readFile("mode.txt") != "input"
+  except:
+    # no mode.txt (an older page): the example is whatever is not puzzle.txt
+    try:
+      result = readFile("input.txt") != readFile("puzzle.txt")
+    except:
+      result = true
+
 proc ints64*(s: string): seq[int64] =
   ## Every integer in `s`, with its sign: "a=-3, b=12" gives @[-3, 12].
   result = @[]

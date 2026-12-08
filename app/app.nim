@@ -773,7 +773,7 @@ const aocGuide = """# Nimony for Advent of Code
 Tap **Test** to run on the examples you pasted in **Input**, **Input** to run on your puzzle input. Your program reads the chosen text as `input.txt`. Put each example's answers in its expected boxes and the output view checks them for you. When a puzzle gives several examples, **+ Add another example**: Test compiles once and runs every example in turn.
 
 ## The aoc module
-`import std/aoc` gives `input()`, `lines()`, `blocks()` (split on blank lines), `grid()`, `ints(s)` and `ints64(s)` (every integer in a string), `answer(part, value)` and `run(solve)`, which reports an error instead of dying silently.
+`import std/aoc` gives `input()`, `lines()`, `blocks()` (split on blank lines), `grid()`, `ints(s)` and `ints64(s)` (every integer in a string), `isTest()` (true on Test, false on Input: for an example that needs other constants), `answer(part, value)` and `run(solve)`, which reports an error instead of dying silently.
 
 ## Things that differ from Nim 2
 - `int` is 32 bits on this wasm target. Use `int64` (`0'i64`, `ints64`) when an answer can pass 2 147 483 647.
