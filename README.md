@@ -17,7 +17,7 @@ License: MIT. Live: https://pietroppeter.github.io/aoc-nimony/ (also as a [claud
 | `app/driver.js` | the `nimony w` build plan replayed in the browser: nifler2, nimsem, shoggoth c/dl/de, jorogumo w |
 | `app/worker.js`, `app/pack.js` | compile and run workers, asset unpacking |
 | `app/assets/` | built assets: the four tools as `*.wasm.gz`, precompiled std (`cache.pack.gz`), std sources and docs (`src.pack.gz`), `stdindex.json` |
-| `std/aoc.nim` | `import std/aoc`: `lines()`, `blocks()`, `grid()`, `ints()`, `ints64()`, `answer()`, `run()` |
+| `std/aoc.nim` | `import std/aoc`: `lines()`, `blocks()`, `grid()`, `ints()`, `ints64()`, `isTest()`, `answer()`, `run()` |
 | `std/pecan.nim` | `import std/pecan`: parser combinators after [Possum](https://github.com/mulias/possum_parser_language) (`arraySep`, `find`, `*>`, `parser(T):` blocks, `show`); see the [devlog post](https://pietroppeter.github.io/aoc-nimony/blog/2026-12-04-pecan.html) |
 | `patches/` | `nimony.diff` (against nim-lang/nimony 51aa83ad) and `nativenif.diff` (against nim-lang/nativenif 35c56a55) |
 | `tools/` | all Nimony or shell: `build.nim` (page), `wb.sh` (tool to wasm), `assets.sh` (std cache and packs, with `pack.nim` and `stdindex.nim`), `prelude.nim` (the std modules to precompile) |

@@ -436,7 +436,7 @@ const H = window.H = {
           else if (x.type === "done") { act("done " + x.code + " " + x.ms + " " + (x.stderr || "")); runner.terminate(); runner = null; next(k + 1); }
         };
         runner.onerror = (err) => { act("done -1 0 " + (err.message || "worker error")); runner = null; next(k + 1); };
-        runner.postMessage({ type: "run", id, wasm: m.wasm, files: { "input.txt": inputs[k], "example.txt": H.getValue("in-example"), "puzzle.txt": H.getValue("in-input") } }, []);
+        runner.postMessage({ type: "run", id, wasm: m.wasm, files: { "input.txt": inputs[k], "example.txt": H.getValue("in-example"), "puzzle.txt": H.getValue("in-input"), "mode.txt": mode } }, []);
       };
       next(0);
     };
